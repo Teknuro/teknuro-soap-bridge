@@ -1,0 +1,228 @@
+# Tasks: spikes and first vertical slice
+
+Plan: `tasks/plan.md`. Spec: `SPEC.md`. Bar: `CONSTRAINTS.md`.
+Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, then `./mvnw -B -ntp clean verify`.
+`scripts/check.sh task` is the gate. C4 is phased (`Current phase: slice` in CONSTRAINTS.md): until Checkpoint C it reports the slice categories still missing.
+
+---
+
+## Phase 0: Prerequisites
+
+### T0: Environment and baseline
+**Description:** Make the gates runnable. Install the JDK, create the first commit so FloorGuard has a base, and settle the C4 phase-in question.
+
+**Acceptance criteria:**
+- [ ] `java -version` reports 25.x (`brew install --cask temurin@25`, run by the user or with approval)
+- [x] SPEC.md, CONSTRAINTS.md, CLAUDE.md, `scripts/` and `tasks/` committed on `main` (approved 2026-12-11)
+- [x] C4 phase-in decided: option (a), `Current phase: slice`, and RequiredTests reads the C4 table
+
+**Verification:**
+- [ ] `scripts/check.sh fast` → `floor-guard: clean`, gitleaks no leaks
+
+**Dependencies:** None · **Scope:** XS
+
+---
+
+## Phase 1: Spikes
+
+### T1: Maven scaffold + Spike 1, CXF 4.2.5 on Spring Boot 4.2
+**Description:** Create the multi-module Maven build: parent and `bridge-runtime`, Maven Wrapper, enforcer rules C2 (Java [25,26), Maven ≥ 3.9) and C11 (ban `cxf-rt-features-logging`). Add a Spring Boot 4.2 app with the CXF client modules on the classpath. Prove the context starts and a CXF `Bus` and a `Dispatch<Source>` can be created.
+
+**Acceptance criteria:**
+- [ ] `CxfBootSpikeIT`: the Boot context starts with `cxf-rt-frontend-jaxws`, `cxf-rt-transports-http` and `cxf-rt-ws-security` 4.2.5; a `Dispatch<Source>` (PAYLOAD) is created; no Jakarta/Spring version conflicts (`./mvnw dependency:tree` reviewed, conflicts noted)
+- [ ] The enforcer fails the build when `cxf-rt-features-logging` is added (checked once by hand, then reverted)
+- [ ] If Boot 4.2 fails: the same spike passes on Boot 4.1.x, and the result goes in ADR-0001
+
+**Verification:**
+- [ ] `./mvnw -B -ntp clean verify`
+- [ ] `scripts/check.sh fast`
+
+**Dependencies:** T0 · **Scope:** M
+**Files:** `pom.xml`, `bridge-runtime/pom.xml`, `mvnw`, `.mvn/wrapper/*`, `.gitignore`, `bridge-runtime/src/main/java/com/teknuro/bridge/BridgeApplication.java`, `bridge-runtime/src/test/java/com/teknuro/bridge/spike/CxfBootSpikeIT.java`
+
+### T2: Spike 2, Dispatch<Source> + WSS4J UsernameToken + schema validation
+**Description:** Using a spike-only echo WSDL/XSD and WireMock 3.13.2, prove the client features SPEC depends on all work on `Dispatch<Source>` in PAYLOAD mode.
+
+**Acceptance criteria:**
+- [ ] WireMock receives a SOAP 1.1 envelope with `wsse:UsernameToken` (PasswordText; a Timestamp if used), the configured `SOAPAction`, and a custom `X-Correlation-ID` HTTP header
+- [ ] With `schema-validation-enabled`, a schema-invalid outbound payload is rejected **before** sending (WireMock sees 0 requests), and a schema-invalid response is rejected
+- [ ] Two concurrent calls with different correlation IDs on one shared Dispatch (`thread.local.request.context=true`) each send their own header
+- [ ] If a SAAJ implementation or other extra dependency is needed: stop and ask (CONSTRAINTS "ask first")
+
+**Verification:**
+- [ ] `./mvnw -B -ntp -pl bridge-runtime verify -Dit.test=DispatchWss4jSpikeIT`
+
+**Dependencies:** T1 · **Scope:** M
+**Files:** `bridge-runtime/pom.xml` (WireMock test dep), `.../spike/DispatchWss4jSpikeIT.java`, `src/test/resources/spike/echo.wsdl`, `spike/echo.xsd`
+
+### T3: Spike 3, java.net.http ReceiveTimeout and failure exception types
+**Description:** Prove the default CXF conduit enforces ReceiveTimeout. Record which exception types arrive for each failure, because SPEC §12's `fromTransportFailure` depends on them.
+
+**Acceptance criteria:**
+- [ ] ReceiveTimeout 1 s with WireMock `fixedDelay` 3 s → failure within 1.5 s
+- [ ] ReceiveTimeout 1 s with `chunkedDribbleDelay` (headers fast, body slow, 3 s total) → failure within 1.5 s
+- [ ] Connection refused (closed local port), `CONNECTION_RESET_BY_PEER` and `EMPTY_RESPONSE`: the root-cause exception class is recorded for each
+- [ ] Redirect (302) is not followed by default (WireMock sees no request on the target)
+- [ ] If a timeout case fails: rerun with `force.urlconnection.http.conduit=true`. Whichever conduit passes is recorded in ADR-0009.
+
+**Verification:**
+- [ ] `./mvnw -B -ntp -pl bridge-runtime verify -Dit.test=ConduitTimeoutSpikeIT`
+
+**Dependencies:** T1 · **Scope:** S
+**Files:** `.../spike/ConduitTimeoutSpikeIT.java`
+
+### T4: Spike 4, Saxon-HE 13.1 json-to-xml / xml-to-json and lockdown
+**Description:** Prove the mapping approach and the lockdown from SPEC §7.1 on Saxon-HE.
+
+**Acceptance criteria:**
+- [ ] A stylesheet loaded from the classpath turns a JSON string parameter into a namespaced XML element via `json-to-xml()`, and back to JSON via `xml-to-json()`, with the expected output
+- [ ] With the lockdown config (`ALLOW_EXTERNAL_FUNCTIONS=false`, `xsl:evaluate` disabled, a ResourceResolver that refuses everything outside the bundle), stylesheets calling `doc('file:///etc/passwd')`, `doc('http://127.0.0.1:<canary>/')`, `unparsed-text(...)` or `xsl:evaluate` fail, and a local canary HTTP server sees 0 requests
+- [ ] Input passed as a pre-parsed DOM/Source from a hardened parser works. Saxon does not re-parse the input.
+
+**Verification:**
+- [ ] `./mvnw -B -ntp -pl bridge-runtime verify -Dit.test=SaxonSpikeIT` (or `-Dtest=SaxonSpikeTest` if no Spring context is needed)
+
+**Dependencies:** T1 · **Scope:** S
+**Files:** `bridge-runtime/pom.xml` (Saxon-HE), `.../spike/SaxonSpikeTest.java`, `src/test/resources/spike/*.xsl`
+
+### Checkpoint A: Go/no-go on the stack
+- [ ] `./mvnw -B -ntp clean verify` green, and all four spike tests kept
+- [ ] ADR-0001 (stack, incl. Boot 4.2 vs 4.1 result), ADR-0002 (Dispatch PAYLOAD, T2 evidence), ADR-0003 (Saxon mapping and lockdown, T4), ADR-0009 (conduit, T3), each with official-doc sources and spike test names
+- [ ] SPEC §3/§14 updated with whatever the spikes disproved
+- [ ] **Human review: go, or adjust the plan before Phase 2**
+
+---
+
+## Phase 2: Slice building blocks
+
+### T5: SecureXml + bridge-testkit + XML attack corpus
+**Description:** One hardened factory for every XML parse, XSD validation and the Saxon `Processor` (C9). Create the `bridge-testkit` module holding the attack corpus, and prove all 9 attacks from CONSTRAINTS C10 are rejected by `SecureXml`.
+
+**Acceptance criteria:**
+- [ ] `SecureXml` exposes the hardened DOM/StAX parsing, a `SchemaFactory` limited to bundle resources, and the locked-down Saxon `Processor` (lockdown from T4). No XML factory is created elsewhere in `src/main` (FloorGuard C9 clean).
+- [ ] `XmlSecurityTest`: XXE file, XXE http, parameter-entity XXE, billion laughs, quadratic blowup, DOCTYPE, depth > 64, oversized (> 5 MiB), XInclude are each rejected in < 2 s with no file read and 0 requests to a canary server (≥ 9 cases)
+- [ ] CXF StAX limits from SPEC §7.1 are set as bus properties (asserted in a unit test)
+
+**Verification:**
+- [ ] `./mvnw -B -ntp -pl bridge-runtime,bridge-testkit -am verify`
+- [ ] `scripts/check.sh fast` (C9)
+
+**Dependencies:** Checkpoint A · **Scope:** M
+**Files:** `bridge-testkit/pom.xml`, `pom.xml` (module), `bridge-runtime/.../xml/SecureXml.java`, `bridge-testkit/src/main/resources/xml-attacks/*.xml`, `bridge-runtime/src/test/java/.../xml/XmlSecurityTest.java`
+
+### T6: Synthetic connector contract artefacts
+**Description:** Create `connectors/synthetic-person` as a resources-only module with the SYNTHETIC contract from SPEC §5.1–5.4: WSDL, XSD, `openapi.yaml`, `connector.yaml` (one operation, `get-person`), README with the synthetic notice, and golden SOAP payloads for `found` and `not-found`.
+
+**Acceptance criteria:**
+- [ ] Every artefact carries the `SYNTHETIC EXAMPLE – not derived from any real system` notice; `connector.yaml` has `synthetic: true`
+- [ ] Golden `soap-request.xml` / `soap-response.xml` validate against the XSD with xmllint (C7)
+- [ ] `openapi.yaml` lints clean with Redocly (C5); the 200 schema has `additionalProperties: false`; `personId` pattern is `^P[0-9]{6}$`
+
+**Verification:**
+- [ ] `xmllint --noout --nonet --schema connectors/synthetic-person/src/main/resources/connector/synthetic-person/xsd/person.xsd connectors/synthetic-person/src/test/resources/golden/*/*/soap-*.xml`
+- [ ] `docker run --rm -v "$PWD:/spec" redocly/cli:2.91.0 lint /spec/connectors/synthetic-person/src/main/resources/connector/synthetic-person/openapi.yaml`
+
+**Dependencies:** T1 · **Scope:** M (resources only)
+**Files:** `connectors/synthetic-person/{pom.xml,README.md}`, `.../connector/synthetic-person/{connector.yaml,openapi.yaml,wsdl/person-service.wsdl,xsd/person.xsd}`, `src/test/resources/golden/get-person/{found,not-found}/*`
+
+### T7: XSLT mapper + golden-file tests
+**Description:** `XsltMapper` in `bridge-runtime` compiles the connector's stylesheets with the `SecureXml` Processor, builds the normalised request JSON (SPEC §5.1 mapping input), and maps request JSON → payload XML and payload XML → JSON. Add `GoldenFileRunner` to testkit (C14N XML compare, structural JSON compare, `-Dgolden.update=true` local only) and write the two XSLTs.
+
+**Acceptance criteria:**
+- [ ] `SyntheticPersonGoldenTest`: request mapping for `found` equals `golden/get-person/found/soap-request.xml` (C14N), and response mapping equals `found/response.json` (≥ 2 cases, C4)
+- [ ] Mapped request payload validates against `person.xsd` through `SecureXml`
+- [ ] With `golden.update` unset, a mismatch fails and prints a diff. Nothing is ever rewritten.
+
+**Verification:**
+- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify`
+
+**Dependencies:** T4, T5, T6 · **Scope:** M
+**Files:** `bridge-runtime/.../mapping/XsltMapper.java`, `bridge-testkit/.../GoldenFileRunner.java`, `.../xslt/get-person.request.xsl`, `.../xslt/get-person.response.xsl`, `connectors/synthetic-person/src/test/java/.../SyntheticPersonGoldenTest.java`
+
+### T8: Connector bundle loader + endpoint allowlist
+**Description:** Load exactly one bundle from the classpath (`bridge.connector.id`) and validate it fail-fast, covering the subset the slice needs: files exist, XSLT/XSD compile, ≤ 2 operations, unique routes. Resolve `endpointRef` from `bridge.endpoints.*` and check it against `bridge.outbound.allowed-endpoints` (https only; http only on localhost under the `local`/`test` profiles).
+
+**Acceptance criteria:**
+- [ ] A valid synthetic bundle loads. A missing file, broken XSLT, 3 operations, or a duplicate route each fail startup with a clear message (no payload in it).
+- [ ] An endpoint not on the allowlist, `http` outside `local`/`test`, or an `endpointRef` with no URL each fail startup
+- [ ] No code path takes a destination from request data (reviewed; the router has no access to endpoint config)
+
+**Verification:**
+- [ ] `./mvnw -B -ntp -pl bridge-runtime -am verify -Dtest='ConnectorBundle*Test,EndpointAllowlist*Test'`
+
+**Dependencies:** T5, T6 · **Scope:** M
+**Files:** `bridge-runtime/.../connector/{ConnectorBundle.java,ConnectorBundleLoader.java,BridgeProperties.java}`, `.../soap/EndpointAllowlist.java`, matching tests
+
+### T9: SoapInvoker
+**Description:** Promote the T2/T3 spike code into `SoapInvoker`. It is a shared `Dispatch<Source>` per operation in PAYLOAD mode, with the UsernameToken from `bridge.ws-security.*`, the per-operation SOAPAction, the `X-Correlation-ID` header, connect/receive timeouts and the conduit from ADR-0009. Outbound and inbound payloads are validated against the connector XSD via `SecureXml`.
+
+**Acceptance criteria:**
+- [ ] `SyntheticPersonSoapContractIT` (WireMock, synthetic WSDL): the outbound payload is XSD-valid and carries the UsernameToken, SOAPAction and correlation header; the response payload is XSD-validated and returned as a `Source` (≥ 1 case, C4)
+- [ ] An XSD-invalid upstream response raises a typed `UpstreamInvalidResponse` (it will map to 502), and the exception message holds no payload text
+- [ ] Credentials come only from config; a test asserts the password never appears in the exception text or `toString()`
+
+**Verification:**
+- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test=SyntheticPersonSoapContractIT`
+
+**Dependencies:** T2, T3, T8 · **Scope:** M
+**Files:** `bridge-runtime/.../soap/{SoapInvoker.java,SoapClientConfig.java,UpstreamException.java}`, `connectors/synthetic-person/src/test/java/.../SyntheticPersonSoapContractIT.java`, `src/test/resources/wiremock/mappings/get-person-found.json`
+
+### Checkpoint B: Building blocks green
+- [ ] `./mvnw -B -ntp clean verify` green; `scripts/check.sh fast` clean
+- [ ] C5 (Redocly) and C7 (xmllint) pass by hand
+- [ ] ADR-0006 (SecureXml) written
+- [ ] **Human review before wiring the HTTP layer**
+
+---
+
+## Phase 3: First vertical slice
+
+### T10: E2E happy path, GET → 200 JSON
+**Description:** Wire the pipeline: the operation router (from `connector.yaml` routes), a controller that builds the normalised request, `XsltMapper` → `SoapInvoker` → `XsltMapper`, and the JSON response. Add the `CorrelationIdFilter` (accept a valid inbound ID or generate a UUID; set MDC, response header and outbound header).
+
+**Acceptance criteria:**
+- [ ] `SyntheticPersonE2EIT` (`@SpringBootTest(RANDOM_PORT)`, WireMock on a real port): `GET /api/v1/persons/P000123` → 200, body equals `golden/get-person/found/response.json` (SPEC §9.1-1)
+- [ ] WireMock verifies the received body equals the golden request after C14N, plus the UsernameToken, SOAPAction and `X-Correlation-ID` (§9.1-2, -3, -4)
+- [ ] `X-Correlation-ID` echoes a valid inbound value; an invalid or absent one yields a UUID (§9.1-7)
+
+**Verification:**
+- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test=SyntheticPersonE2EIT`
+
+**Dependencies:** T7, T8, T9 · **Scope:** M
+**Files:** `bridge-runtime/.../http/{OperationRouter.java,BridgeController.java,CorrelationIdFilter.java}`, `bridge-runtime/.../BridgePipeline.java`, `connectors/synthetic-person/src/test/java/.../SyntheticPersonE2EIT.java`
+
+### T11: Input validation → 400 problem+json, no SOAP call
+**Description:** Validate path, query and body against the connector's `openapi.yaml` before mapping. Add the problem+json `@RestControllerAdvice` with the 400 and generic 500/502 entries from SPEC §5.3.
+
+**Acceptance criteria:**
+- [ ] `GET /api/v1/persons/not-an-id` → 400 `application/problem+json` with `type urn:teknuro:bridge:error:invalid-request`, the field path and the rule, **not the value**, and `correlationId`. WireMock sees 0 requests (§9.1-5).
+- [ ] `SyntheticPersonRestContractIT`: the 200 and 400 bodies produced in tests validate against `openapi.yaml` (≥ 1 case, C4)
+- [ ] The OpenAPI validator library is the one you approved (plan.md open question 2), with ADR-0004 written
+
+**Verification:**
+- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test='SyntheticPerson*IT'`
+
+**Dependencies:** T10, validator decision · **Scope:** M
+**Files:** `bridge-runtime/.../validation/RequestValidator.java`, `.../http/ProblemAdvice.java`, `.../http/BridgeError.java`, `connectors/synthetic-person/src/test/java/.../SyntheticPersonRestContractIT.java`
+
+### T12: Structured log line, log canary, correlation ID
+**Description:** Emit exactly one ECS JSON summary line per request with the SPEC §6 fields. Add `LogCanary` to testkit, which captures every appender's output, and prove the canary never appears.
+
+**Acceptance criteria:**
+- [ ] One request yields exactly one INFO line containing `correlationId`, `operation`, `http.route` (template), `http.status`, `outcome` and `durationMs`, and no raw path (§9.1-6)
+- [ ] `SyntheticPersonLogCanaryIT`: a canary in the request (path) and in the mock response body appears in no captured output, nor do the UsernameToken password or the token XML (success path; the other 4 paths are backlog)
+- [ ] `bridge.logging.payloads` defaults to false, and the payload-logging dependency stays banned (C11)
+
+**Verification:**
+- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test=SyntheticPersonLogCanaryIT`
+
+**Dependencies:** T10 · **Scope:** M
+**Files:** `bridge-runtime/.../observability/RequestLogFilter.java`, `bridge-runtime/src/main/resources/application.yaml`, `bridge-testkit/.../LogCanary.java`, `connectors/synthetic-person/src/test/java/.../SyntheticPersonLogCanaryIT.java`
+
+### Checkpoint C: First vertical slice complete
+- [ ] SPEC §9.1 items 1–7 each map to a passing test (list them in the PR)
+- [ ] `./mvnw -B -ntp clean verify` green from a clean clone; `scripts/check.sh task` green under the agreed C4 phase
+- [ ] C5 and C7 pass; `gitleaks git --redact --no-banner` clean
+- [ ] ADR-0004, ADR-0008 (error model) and ADR-0010 (observability, logging part) written
+- [ ] Synthetic label visible in README, artefacts and `connector.yaml`
+- [ ] **Human review, then detail the backlog into tasks**
