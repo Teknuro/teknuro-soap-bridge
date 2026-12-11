@@ -12,7 +12,7 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Description:** Make the gates runnable. Install the JDK, create the first commit so FloorGuard has a base, and settle the C4 phase-in question.
 
 **Acceptance criteria:**
-- [ ] `java -version` reports 25.x (`brew install --cask temurin@25`, run by the user or with approval)
+- [x] JDK 25 available: Temurin 25.0.5.1+2 in `~/.local/jdks/temurin-25` (SHA-256 checked against the Adoptium API). The path is in gitignored `.java-home`, which `check.sh` reads (see CLAUDE.md).
 - [x] SPEC.md, CONSTRAINTS.md, CLAUDE.md, `scripts/` and `tasks/` committed on `main` (approved 2026-12-11)
 - [x] C4 phase-in decided: option (a), `Current phase: slice`, and RequiredTests reads the C4 table
 
@@ -29,9 +29,17 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Description:** Create the multi-module Maven build: parent and `bridge-runtime`, Maven Wrapper, enforcer rules C2 (Java [25,26), Maven ≥ 3.9) and C11 (ban `cxf-rt-features-logging`). Add a Spring Boot 4.2 app with the CXF client modules on the classpath. Prove the context starts and a CXF `Bus` and a `Dispatch<Source>` can be created.
 
 **Acceptance criteria:**
-- [ ] `CxfBootSpikeIT`: the Boot context starts with `cxf-rt-frontend-jaxws`, `cxf-rt-transports-http` and `cxf-rt-ws-security` 4.2.5; a `Dispatch<Source>` (PAYLOAD) is created; no Jakarta/Spring version conflicts (`./mvnw dependency:tree` reviewed, conflicts noted)
-- [ ] The enforcer fails the build when `cxf-rt-features-logging` is added (checked once by hand, then reverted)
-- [ ] If Boot 4.2 fails: the same spike passes on Boot 4.1.x, and the result goes in ADR-0001
+- [x] `CxfBootSpikeIT`: the Boot context starts with `cxf-rt-frontend-jaxws`, `cxf-rt-transports-http` and `cxf-rt-ws-security` 4.2.5; a `Dispatch<Source>` (PAYLOAD) is created; no Jakarta/Spring version conflicts (`./mvnw dependency:tree` reviewed, conflicts noted)
+- [x] The enforcer fails the build when `cxf-rt-features-logging` is added (checked once by hand, then reverted)
+- [x] ~~If Boot 4.2 fails~~: not needed, because Boot 4.2.0 works
+
+**Findings (for ADR-0001 at Checkpoint A):**
+- **Versions verified at runtime:** Boot 4.2.0, Spring Framework 7.1.0, CXF 4.2.5 is the `jakarta.xml.ws` provider, WSS4J 4.0.3, Jackson 3.1.8 (with jackson-annotations 2.21, as Jackson 3 expects), Tomcat 11.0.27. Maven 3.9.16 via wrapper 3.3.4 (only-script, `distributionSha256Sum` pinned).
+- **Dependency tree:** one Spring version, and all Jakarta APIs are on EE 11 (xml.ws 4.0.3, xml.bind 4.0.5, xml.soap 3.0.2). No `javax.xml.*` APIs; the only `javax.*` artifact is `javax.cache:cache-api`, which WSS4J uses for its replay cache.
+- **SAAJ:** `saaj-impl` 3.0.6 arrives transitively through `cxf-rt-ws-security`, so no extra dependency is needed (plan risk closed).
+- **OpenSAML 5.2.3:** about 15 jars come in through WSS4J, but UsernameToken doesn't use them. Candidate for exclusion: decide at Checkpoint A or when Trivy runs (C15/C16).
+- **Mockito/Byte Buddy:** the test starter warns that dynamic agent self-attach will be blocked by a future JDK. Harmless today; revisit if Mockito gets used.
+- **Sandbox (agent-only):** `./mvnw` needs to write to `~/.m2` and the system temp dir, so agent runs need the sandbox off.
 
 **Verification:**
 - [ ] `./mvnw -B -ntp clean verify`
