@@ -27,12 +27,19 @@ cd "$ROOT"
 IMAGE="${IMAGE:-teknuro-soap-bridge:ci}"
 CONNECTOR="${CONNECTOR:-synthetic-person}"
 
+# JDK: $JAVA_HOME if set, else the machine-local path in .java-home (gitignored, see CLAUDE.md).
+if [[ -z "${JAVA_HOME:-}" && -f .java-home ]]; then
+  JAVA_HOME="$(<.java-home)"
+  export JAVA_HOME
+fi
+[[ -n "${JAVA_HOME:-}" ]] && export PATH="$JAVA_HOME/bin:$PATH"
+
 step() { printf '\n==> %s\n' "$*"; }
 die()  { echo "check: $*" >&2; exit 1; }
 
 # Single-file Java scripts need a local JDK (the same one Maven needs).
 run_java() {
-  java -version >/dev/null 2>&1 || die "no JDK on PATH: install JDK 25 (e.g. brew install --cask temurin@25)"
+  java -version >/dev/null 2>&1 || die "no JDK: set JAVA_HOME or put a JDK 25 path in .java-home (see CLAUDE.md)"
   java "$@"
 }
 

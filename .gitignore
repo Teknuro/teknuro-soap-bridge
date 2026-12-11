@@ -1,0 +1,18 @@
+# Build output
+target/
+
+# Machine-specific JDK location (see CLAUDE.md)
+.java-home
+
+# Secrets and key material never belong in Git (SPEC §7.6)
+*.jks
+*.p12
+*.pem
+*.key
+.env*
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store

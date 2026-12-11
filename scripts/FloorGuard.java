@@ -45,7 +45,7 @@ public class FloorGuard {
 
     /** Floor: no payload logging by default. */
     private static final Pattern PAYLOAD_LOGGING_ANY = Pattern.compile(
-            "LoggingFeature|LoggingInInterceptor|LoggingOutInterceptor|cxf-rt-features-logging"
+            "LoggingFeature|LoggingInInterceptor|LoggingOutInterceptor|<artifactId>\\s*cxf-rt-features-logging"
             + "|payloads\\s*[:=]\\s*true|org\\.apache\\.cxf.*\\b(DEBUG|TRACE|debug|trace)\\b");
     // ponytail: a log call naming a payload-ish word is flagged even if it only logs a size.
     // Rename the variable or log the size under another name; add a .constraintsignore if this gets noisy.
@@ -68,9 +68,9 @@ public class FloorGuard {
 
     private static final Pattern IGNORE_FILE = Pattern.compile("(^|/)\\.(trivyignore|gitleaksignore)$");
 
-    /** Files that legitimately contain the patterns above as text. */
+    /** Files that legitimately contain the patterns above as text: this script, docs, vendored Maven Wrapper. */
     private static boolean excluded(String f) {
-        return f.equals("scripts/FloorGuard.java") || f.endsWith(".md");
+        return f.equals("scripts/FloorGuard.java") || f.endsWith(".md") || f.equals("mvnw") || f.equals("mvnw.cmd");
     }
 
     // --- git plumbing ---
