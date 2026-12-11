@@ -26,6 +26,8 @@
         <java.version>25</java.version>
         <!-- CXF 4.2.x targets Spring 7 / Jakarta EE 11. Never mix with CXF 4.1 (SPEC §3). -->
         <cxf.version>4.2.5</cxf.version>
+        <!-- Mock SOAP service for tests (SPEC §3). Standalone = shaded, so Boot's Jetty management can't clash. -->
+        <wiremock.version>3.13.2</wiremock.version>
     </properties>
 
     <dependencyManagement>
@@ -36,6 +38,12 @@
                 <version>${cxf.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.wiremock</groupId>
+                <artifactId>wiremock-standalone</artifactId>
+                <version>${wiremock.version}</version>
+                <scope>test</scope>
             </dependency>
         </dependencies>
     </dependencyManagement>

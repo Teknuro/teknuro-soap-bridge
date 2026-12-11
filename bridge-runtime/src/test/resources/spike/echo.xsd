@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPIKE FIXTURE (tasks/todo.md T2) – not a connector contract, not derived from any real system. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="urn:teknuro:spike"
+           elementFormDefault="unqualified">
+
+    <xs:simpleType name="ShortText">
+        <xs:restriction base="xs:string">
+            <xs:maxLength value="20"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:element name="EchoRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="message" type="tns:ShortText" xmlns:tns="urn:teknuro:spike"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="EchoResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="message" type="tns:ShortText" xmlns:tns="urn:teknuro:spike"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>

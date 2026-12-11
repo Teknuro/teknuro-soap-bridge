@@ -52,10 +52,17 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Description:** Using a spike-only echo WSDL/XSD and WireMock 3.13.2, prove the client features SPEC depends on all work on `Dispatch<Source>` in PAYLOAD mode.
 
 **Acceptance criteria:**
-- [ ] WireMock receives a SOAP 1.1 envelope with `wsse:UsernameToken` (PasswordText; a Timestamp if used), the configured `SOAPAction`, and a custom `X-Correlation-ID` HTTP header
-- [ ] With `schema-validation-enabled`, a schema-invalid outbound payload is rejected **before** sending (WireMock sees 0 requests), and a schema-invalid response is rejected
-- [ ] Two concurrent calls with different correlation IDs on one shared Dispatch (`thread.local.request.context=true`) each send their own header
-- [ ] If a SAAJ implementation or other extra dependency is needed: stop and ask (CONSTRAINTS "ask first")
+- [x] WireMock receives a SOAP 1.1 envelope with `wsse:UsernameToken` (PasswordText; a Timestamp if used), the configured `SOAPAction`, and a custom `X-Correlation-ID` HTTP header
+- [x] With `schema-validation-enabled`, a schema-invalid outbound payload is rejected **before** sending (WireMock sees 0 requests), and a schema-invalid response is rejected
+- [x] Two concurrent calls with different correlation IDs on one shared Dispatch (`thread.local.request.context=true`) each send their own header (8 threads, 300 ms overlap)
+- [x] ~~If a SAAJ implementation or other extra dependency is needed~~: none needed. The only addition is WireMock 3.13.2 (`wiremock-standalone`, test scope), which SPEC §3 already lists.
+
+**Findings (for ADR-0002 at Checkpoint A):**
+- `Dispatch<Source>` PAYLOAD supports everything tested: the WSS4J interceptor is added via `((DispatchImpl<?>) d).getClient().getOutInterceptors()`; SOAPAction via `SOAPACTION_USE_PROPERTY` + `SOAPACTION_URI_PROPERTY`; headers via `MessageContext.HTTP_REQUEST_HEADERS`; `schema-validation-enabled=BOTH` validates both directions against the WSDL-imported XSD.
+- **Order matters for `thread.local.request.context`:** set all shared settings (endpoint, SOAPAction, validation) first and switch on thread-local last. After the switch, a `put` reaches only the calling thread's copy.
+- **Mutation-checked:** dropping schema validation fails both schema tests; dropping WSS4J fails the header test; dropping thread-local fails the concurrency test.
+- **Payload leak in CXF's own logging (SPEC §6):** `org.apache.cxf.phase.PhaseInterceptorChain` logs every client fault at WARN with the full exception text. For outbound schema validation (Xerces) that text includes the **payload value** (`Value 'xxx…' with length = '21'`). Inbound validation (Woodstox) reports only lengths. → Added as a T9 acceptance criterion.
+- Both validation failures surface as `jakarta.xml.ws.WebServiceException` subtypes, and the cause message can hold payload text. `SoapInvoker` must map on exception type only and never copy the message (SPEC §12 already says so).
 
 **Verification:**
 - [ ] `./mvnw -B -ntp -pl bridge-runtime verify -Dit.test=DispatchWss4jSpikeIT`
@@ -168,6 +175,7 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 - [ ] `SyntheticPersonSoapContractIT` (WireMock, synthetic WSDL): the outbound payload is XSD-valid and carries the UsernameToken, SOAPAction and correlation header; the response payload is XSD-validated and returned as a `Source` (≥ 1 case, C4)
 - [ ] An XSD-invalid upstream response raises a typed `UpstreamInvalidResponse` (it will map to 502), and the exception message holds no payload text
 - [ ] Credentials come only from config; a test asserts the password never appears in the exception text or `toString()`
+- [ ] CXF's `PhaseInterceptorChain` fault logging can't leak payloads (T2 finding): its logger is turned off in `application.yaml` (or faults are logged without the message), and a test sends a schema-invalid outbound payload with a canary value and asserts the canary is absent from all captured log output
 
 **Verification:**
 - [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test=SyntheticPersonSoapContractIT`
