@@ -99,7 +99,7 @@ Fault mapping (A5) · upstream timeout/refused/reset/empty (A6) · input limits 
 1. **Resolved 2026-12-11: option (a)**, `Current phase: slice`. ~~C4 phase-in (blocks T1's verification).~~ CONSTRAINTS C4 requires every test category (faults, upstream failures, 5 log-canary paths, …) at its MVP minimum. So `scripts/check.sh task` fails on every task until the backlog is done, and a gate that is always red gets ignored. Options:
    - **(a) Recommended:** add a `Required from` column to the C4 table (`slice` / `mvp`) and a `Current phase:` line in CONSTRAINTS.md. RequiredTests enforces only categories due in the current phase. Moving the phase forward only tightens, and FloorGuard flags moving it back.
    - (b) Keep C4 as-is and run only C3 (`RequiredTests --c3-only`) until the MVP checkpoint.
-2. **OpenAPI request validator** (SPEC §15 #5): needed by T11.
+2. **Resolved 2026-12-14: networknt `json-schema-validator` 3.0.9, OpenAPI 3.1 dialect (ADR-0004).** ~~OpenAPI request validator (SPEC §15 #5): needed by T11.~~
 3. **UsernameToken PasswordText + Timestamp, and SOAP 1.1:** the spikes and slice use these defaults unless you say otherwise (SPEC §15 #2, #3).
 4. **Resolved 2026-12-11: initial commit on `main`.** ~~First commit.~~ OK to commit SPEC.md, CONSTRAINTS.md, CLAUDE.md and `scripts/` as the initial commit on a new `main` branch (the repo is on `master` with no commits)? FloorGuard needs a base.
 5. **Resolved 2026-12-14: option (a)**, recorded in ADR-0009 and the T9 acceptance criteria. ~~Total request deadline (new, from T3).~~ CXF's ReceiveTimeout only limits *inactivity*, so an upstream trickling bytes under `receiveMs` apart can keep a request open indefinitely. Options:

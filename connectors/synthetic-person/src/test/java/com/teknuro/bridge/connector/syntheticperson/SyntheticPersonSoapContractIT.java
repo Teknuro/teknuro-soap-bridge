@@ -254,7 +254,7 @@ class SyntheticPersonSoapContractIT {
                 op.soapAction(), op.request(), op.response(), op.faults(), new ConnectorManifest.Timeouts(connectMs, receiveMs))).toList();
         ConnectorBundle withTimeouts = new ConnectorBundle(
                 new ConnectorManifest(m.id(), m.version(), m.synthetic(), m.soap(), ops, m.security()),
-                loaded.root(), loaded.processor(), loaded.schema(), loaded.mappers(), loaded.endpoint());
+                loaded.root(), loaded.processor(), loaded.schema(), loaded.mappers(), loaded.validator(), loaded.endpoint());
         SoapInvoker invoker = new SoapInvoker(withTimeouts, new WsSecurityCredentials(USERNAME, PASSWORD));
         invokers.add(invoker);
         return invoker;

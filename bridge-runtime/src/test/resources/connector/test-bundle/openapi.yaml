@@ -1,0 +1,16 @@
+# TEST FIXTURE for the runtime's tests. Not a real API.
+openapi: 3.1.0
+info: { title: Test bundle, version: 0.0.1 }
+paths:
+  /api/v1/things/{thingId}:
+    get:
+      parameters:
+        - name: thingId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ThingId' }
+      responses:
+        '200': { description: ok }
+components:
+  schemas:
+    ThingId: { type: string, pattern: '^T[0-9]{3}$' }

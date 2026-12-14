@@ -34,6 +34,8 @@
         <saxon.version>13.1</saxon.version>
         <!-- C14N for golden-file compares (testkit). Same version WSS4J 4.0.3 already brings in: no new artifact. -->
         <xmlsec.version>4.0.4</xmlsec.version>
+        <!-- OpenAPI 3.1 request validation (ADR-0004). 3.x is the Jackson 3 line. -->
+        <json-schema-validator.version>3.0.9</json-schema-validator.version>
     </properties>
 
     <dependencyManagement>
@@ -49,6 +51,11 @@
                 <groupId>net.sf.saxon</groupId>
                 <artifactId>Saxon-HE</artifactId>
                 <version>${saxon.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.networknt</groupId>
+                <artifactId>json-schema-validator</artifactId>
+                <version>${json-schema-validator.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.teknuro.bridge</groupId>

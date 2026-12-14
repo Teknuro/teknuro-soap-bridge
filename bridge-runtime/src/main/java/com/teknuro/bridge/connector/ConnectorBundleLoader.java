@@ -4,6 +4,7 @@ import com.teknuro.bridge.connector.ConnectorManifest.Operation;
 import com.teknuro.bridge.mapping.MappingException;
 import com.teknuro.bridge.mapping.XsltMapper;
 import com.teknuro.bridge.soap.EndpointAllowlist;
+import com.teknuro.bridge.validation.RequestValidator;
 import com.teknuro.bridge.xml.SecureXml;
 import com.teknuro.bridge.xml.XmlRejectedException;
 import java.io.IOException;
@@ -27,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Loads one connector bundle and validates it fail-fast (SPEC §5.1, slice subset: files exist, XSD and XSLT
- * compile, at most 2 operations, unique routes, endpoint allowlisted). Every failure is an
+ * compile, at most 2 operations, unique routes, every route in openapi.yaml, endpoint allowlisted). Every failure is an
  * {@link IllegalStateException} that names the problem, never file contents.
  */
 public final class ConnectorBundleLoader {
@@ -86,9 +87,11 @@ public final class ConnectorBundleLoader {
             }
         }
 
+        RequestValidator validator = RequestValidator.load(exists(root, "openapi.yaml"), operations);
+
         URI endpoint = EndpointAllowlist.resolve(
                 required(soap.endpointRef(), "soap.endpointRef"), urls(props), props.outbound().allowedEndpoints(), activeProfiles);
-        return new ConnectorBundle(m, root, processor, schema, Map.copyOf(mappers), endpoint);
+        return new ConnectorBundle(m, root, processor, schema, Map.copyOf(mappers), validator, endpoint);
     }
 
     private static ConnectorManifest readManifest(URL root) {

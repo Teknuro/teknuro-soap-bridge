@@ -80,6 +80,7 @@ Checked against official sources on 2026-12-11. Everything the docs left unconfi
 | WSS4J | 4.0.3 (managed by CXF 4.2.5) | cxf-parent-4.2.5.pom. **OpenSAML is excluded** (`org.opensaml:*`): UsernameToken needs no SAML (ADR-0001). |
 | Saxon | **Saxon-HE 13.1** (MPL 2.0) | XSLT 3.0 basic, XPath 3.1 maps/arrays/JSON and higher-order functions are all in HE. Streaming and schema-awareness are EE only and **not needed**. saxonica.com/html/products/feature-matrix-13.html. `json-to-xml`/`xml-to-json` aren't named there but are **confirmed on HE** by `SaxonSpikeTest`, along with the lockdown (ADR-0003). |
 | Observability | Actuator, `micrometer-registry-prometheus`, `spring-boot-starter-opentelemetry` (new in Boot 4.0) | Built-in structured logging (`ecs`). docs.spring.io/spring-boot/reference/actuator/* |
+| OpenAPI validation | `com.networknt:json-schema-validator` **3.0.9** (Apache 2.0) | OpenAPI 3.1 dialect, Jackson 3. Remote `$ref`s blocked. Chosen by the user 2026-12-14 (ADR-0004). github.com/networknt/json-schema-validator |
 | Mock SOAP | WireMock **3.13.2** (stable; 4.x is beta) | Plain HTTP stubs with XML matching. wiremock.org |
 | Build | Maven 3.9+ (Maven Wrapper committed) | CXF 4.2 requires Maven 3.9+. |
 
@@ -132,7 +133,7 @@ Dependencies point one way: connectors → runtime. The runtime never imports co
 | ADR-0001 | Java 25 LTS, Spring Boot 4.2.x, CXF 4.2.5, Saxon-HE 13.1, Maven | Decided (user, 2026-12-11) |
 | ADR-0002 | CXF `Dispatch<Source>` in **PAYLOAD** mode instead of `wsdl2java` stubs, so the runtime stays generic and XSLT owns the mapping | Decided (user) |
 | ADR-0003 | XSLT 3.0 mappings using `json-to-xml()` / `xml-to-json()` on Saxon-HE, with a five-setting lockdown. Stylesheets come only from the connector bundle on the classpath. | Accepted (Checkpoint A) |
-| ADR-0004 | Contract-first OpenAPI per connector. Requests are validated against it at runtime and responses in tests. | Proposed (validator library is open, see §15) |
+| ADR-0004 | Contract-first OpenAPI per connector. Requests are validated against it at runtime (networknt json-schema-validator 3.x, OpenAPI 3.1 dialect) and responses in tests. | Accepted (T11) |
 | ADR-0005 | Each connector is its own Maven module, added to the image as a separate layer | Decided (user) |
 | ADR-0006 | One hardened XML parser factory used for every XML parse | Proposed |
 | ADR-0007 | WS-Security limited to UsernameToken via WSS4J | Decided (user) |
@@ -571,7 +572,7 @@ static BridgeError fromTransportFailure(WebServiceException failure) {
 2. **UsernameToken.** `PasswordText` (over TLS) or `PasswordDigest`? Include a `Timestamp` header? *Proposed: PasswordText with Timestamp; change when the pilot is known.*
 3. **SOAP version** for the synthetic service: 1.1 or 1.2? *Proposed: 1.1.*
 4. **Payload logging opt-in.** No opt-in at all for the MVP, or an opt-in flag (`bridge.logging.payloads=true`) that is refused under the `prod` profile? *Proposed: no opt-in in the MVP; simplest and safest.*
-5. **OpenAPI runtime validator library** (new dependency): `com.atlassian.oai:swagger-request-validator-core` vs `com.networknt:json-schema-validator` on schemas extracted from the OpenAPI file. *Proposed: decide in ADR-0004 after checking which supports OpenAPI 3.1 and Jackson 3.*
+5. **Resolved 2026-12-14: networknt `json-schema-validator` 3.0.9 (ADR-0004).** ~~OpenAPI runtime validator library~~ (new dependency): `com.atlassian.oai:swagger-request-validator-core` vs `com.networknt:json-schema-validator` on schemas extracted from the OpenAPI file. *Proposed: decide in ADR-0004 after checking which supports OpenAPI 3.1 and Jackson 3.*
 6. **Limits.** Request body 256 KiB, JSON depth 32, XML depth 64, upstream response 5 MiB, timeouts 2 s connect / 10 s receive. Acceptable?
 7. **Trace propagation.** Send W3C `traceparent` to the upstream SOAP service, or only `X-Correlation-ID`? *Proposed: both, configurable.*
 8. **Test certificates for TLS and mTLS tests.** Generate at test time with `keytool` (no new dependency, nothing committed)? *Proposed: yes.*

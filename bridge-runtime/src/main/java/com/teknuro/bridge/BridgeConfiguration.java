@@ -33,7 +33,7 @@ public class BridgeConfiguration {
 
     @Bean
     BridgePipeline bridgePipeline(ConnectorBundle bundle, SoapInvoker invoker) {
-        return new BridgePipeline(bundle.mappers(), invoker);
+        return new BridgePipeline(bundle.mappers(), bundle.validator(), invoker);
     }
 
     /** Routes come from the manifest only; the router never sees the endpoint (SPEC §7.3). */

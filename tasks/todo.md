@@ -317,12 +317,31 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Description:** Validate path, query and body against the connector's `openapi.yaml` before mapping. Add the problem+json `@RestControllerAdvice` with the 400 and generic 500/502 entries from SPEC §5.3.
 
 **Acceptance criteria:**
-- [ ] `GET /api/v1/persons/not-an-id` → 400 `application/problem+json` with `type urn:teknuro:bridge:error:invalid-request`, the field path and the rule, **not the value**, and `correlationId`. WireMock sees 0 requests (§9.1-5).
-- [ ] `SyntheticPersonRestContractIT`: the 200 and 400 bodies produced in tests validate against `openapi.yaml` (≥ 1 case, C4)
-- [ ] The OpenAPI validator library is the one you approved (plan.md open question 2), with ADR-0004 written
+- [x] `GET /api/v1/persons/not-an-id` → 400 `application/problem+json` with `type urn:teknuro:bridge:error:invalid-request`, the field path and the rule, **not the value**, and `correlationId`. WireMock sees 0 requests (§9.1-5).
+- [x] `SyntheticPersonRestContractIT`: the 200 and 400 bodies produced in tests validate against `openapi.yaml` (≥ 1 case, C4)
+- [x] The OpenAPI validator library is the one you approved (plan.md open question 2), with ADR-0004 written
+
+**Findings:**
+- **networknt 3.0.9 brings two jars** (`itu`, `jackson-dataformat-yaml` 3.1.8) and no Jackson 2. Its API was read from the jar with `javap`, because the docs disagree on remote-fetch defaults.
+- `RequestValidator` has 6 unit cases:
+  - valid path parameter;
+  - pattern violation names the field and rule, not the value;
+  - query parameters typed (`20` ok, `abc` → `type`, `3` → `minimum`, missing → `required`);
+  - a route missing from openapi.yaml fails loading;
+  - a request body fails loading;
+  - a remote `$ref` is never fetched (the canary sees 0 requests).
+- `SyntheticPersonRestContractIT` has 3 cases:
+  - the 200 body validates against `#/components/schemas/Person`;
+  - `not-an-id` gives a 400 problem+json that validates against `Problem`, with `errors[0] = {path.personId, pattern}`, the correlation id, no value in the body, and WireMock seeing 0 requests;
+  - a malformed upstream response gives a 502 `upstream-invalid-response` that matches `Problem`, with no upstream text or host.
+- **Typing:** a parameter is checked as a string first and retried as a JSON number or boolean only on a `type` error. That's deterministic, and doesn't depend on the library's loose-typing mode skipping `minimum` for strings.
+- **Mutation-checked:** remote fetch on, no typed retry, a problem body without `title` (caught only by the published-schema check), and no validation in the pipeline. Each fails its test.
+- `ProblemAdvice` maps all SPEC §5.3 entries that exist so far. An unmapped SOAP Fault is a 502 `upstream-fault`; per-connector fault mapping is MVP scope. Spring's own 404/405 keep Boot's default body (backlog).
+- **Request bodies are refused at bundle load** until the body pipeline exists (413/415/JSON depth), so no connector can run with an unvalidated body.
+- The loader now also requires `openapi.yaml`; the runtime `test-bundle` got a minimal one.
 
 **Verification:**
-- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test='SyntheticPerson*IT'`
+- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test='SyntheticPerson*IT' -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false`
 
 **Dependencies:** T10, validator decision · **Scope:** M
 **Files:** `bridge-runtime/.../validation/RequestValidator.java`, `.../http/ProblemAdvice.java`, `.../http/BridgeError.java`, `connectors/synthetic-person/src/test/java/.../SyntheticPersonRestContractIT.java`
