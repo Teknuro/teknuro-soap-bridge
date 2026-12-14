@@ -111,6 +111,27 @@ class ConnectorBundleLoaderTest {
     }
 
     @Test
+    void faultWithBadMatchQNameFails() throws Exception {
+        manifest(m -> m.replace("    timeouts:", "    faults:\n      - { match: ThingNotFound, status: 404, type: thing-not-found }\n    timeouts:"));
+
+        assertLoadFails("faults[0].match");
+    }
+
+    @Test
+    void faultWithNonErrorStatusFails() throws Exception {
+        manifest(m -> m.replace("    timeouts:", "    faults:\n      - { match: \"{urn:teknuro:test}ThingNotFound\", status: 200, type: thing-not-found }\n    timeouts:"));
+
+        assertLoadFails("faults[0].status");
+    }
+
+    @Test
+    void faultWithBadTypeFails() throws Exception {
+        manifest(m -> m.replace("    timeouts:", "    faults:\n      - { match: \"{urn:teknuro:test}ThingNotFound\", status: 404, type: \"Not Found!\" }\n    timeouts:"));
+
+        assertLoadFails("faults[0].type");
+    }
+
+    @Test
     void endpointProblemsFailTheLoad() throws Exception {
         BridgeProperties noUrl = new BridgeProperties(PROPS.connector(), Map.of(), PROPS.outbound());
 

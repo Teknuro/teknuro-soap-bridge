@@ -411,10 +411,10 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Description:** Match `UpstreamException.Fault.detailElement()` against the operation's `faults:` in `connector.yaml`. A match returns the configured status and `type` (`urn:teknuro:bridge:error:<type>`); no match is 502 `upstream-fault`. The loader validates `faults:` (QName syntax, 4xx/5xx status, type pattern `[a-z0-9-]+`). Without a fault XSLT (Q8), nothing from the fault body is exposed.
 
 **Acceptance criteria:**
-- [ ] `SyntheticPersonFaultMappingIT` (C4 `FaultMappingIT` ≥ 2): a `PersonNotFound` fault → 404 `person-not-found`; a fault with an unknown detail element, and one with no detail → 502 `upstream-fault`. All 3 bodies validate against `Problem`, and none contains the faultstring canary.
-- [ ] `not-found/response.json` golden (the expected problem body minus `correlationId`) is compared in the IT, so A2's fault outcome has a golden
-- [ ] The loader refuses an invalid `faults:` entry (`ConnectorBundleLoaderTest` +2 cases), and the `faults:` match is a unit-tested pure function
-- [ ] The OpenAPI file lists the 404 response, and `outcome` in the log line is `fault`
+- [x] `SyntheticPersonFaultMappingIT` (C4 `FaultMappingIT` ≥ 2): a `PersonNotFound` fault → 404 `person-not-found`; a fault with an unknown detail element, and one with no detail → 502 `upstream-fault`. All 3 bodies validate against `Problem`, and none contains the faultstring canary.
+- [x] `not-found/response.json` golden (the expected problem body minus `correlationId`) is compared in the IT, so A2's fault outcome has a golden
+- [x] The loader refuses an invalid `faults:` entry (`ConnectorBundleLoaderTest` +2 cases), and the `faults:` match is a unit-tested pure function
+- [x] The OpenAPI file lists the 404 response, and `outcome` in the log line is `fault`
 
 **Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=SyntheticPersonFaultMappingIT`, and `./mvnw -B -ntp -pl bridge-runtime -am test -Dtest='ConnectorBundle*Test,FaultMatcher*Test' -Dsurefire.failIfNoSpecifiedTests=false`
 **Dependencies:** T13 (shared `ProblemAdvice`) · **Scope:** M

@@ -16,7 +16,8 @@ Every error is `application/problem+json` (RFC 9457), produced in one place, `Pr
 | Path or query breaks `openapi.yaml` | `InvalidRequestException` | 400 | `invalid-request` | `invalid_request` |
 | No route matches | `NoHandlerFoundException` | 404 | `not-found` | `invalid_request` |
 | Route exists, method does not | `HttpRequestMethodNotSupportedException` | 405 (+ `Allow`) | `method-not-allowed` | `invalid_request` |
-| SOAP Fault (unmapped) | `UpstreamException.Fault` | 502 | `upstream-fault` | `fault` |
+| SOAP Fault whose detail element is in the operation's `faults:` | `UpstreamException.Fault` | as configured (4xx/5xx) | as configured | `fault` |
+| Any other SOAP Fault, or one with no detail | `UpstreamException.Fault` | 502 | `upstream-fault` | `fault` |
 | Response not safe, well-formed or XSD-valid | `UpstreamException.InvalidResponse` | 502 | `upstream-invalid-response` | `invalid_response` |
 | Refused, reset, empty response, TLS failure | `UpstreamException.Unavailable` | 502 | `upstream-unavailable` | `unavailable` |
 | Connect, receive or overall-deadline timeout | `UpstreamException.Timeout` | 504 | `upstream-timeout` | `timeout` |
@@ -34,9 +35,9 @@ Exceptions are built so they can't leak:
 
 - Every body produced in `SyntheticPersonRestContractIT` validates against the published `Problem` schema (C6). Removing `title` fails that check (mutation-checked in T11). The 400 body never contains the submitted value, and the 502 body never contains upstream text or `localhost`.
 - **Not yet (backlog):**
-  - per-connector fault mapping (`connector.yaml` `faults:`, e.g. `PersonNotFound` → 404 `person-not-found`); until then every SOAP Fault is 502;
   - 413 `payload-too-large` and 415 `unsupported-media-type` arrive with request bodies;
 - Static resource mappings are off (`spring.web.resources.add-mappings: false`), so an unknown path reaches `NoHandlerFoundException` instead of matching `/**`; the 404/405 log line therefore has no `http.route` (T13).
+- Fault mapping (T14): `FaultMatcher` compares the detail element's exact QName with `faults[].match`; the loader refuses a `match` that isn't `{namespace}LocalName`, a status outside 4xx/5xx, or a `type` outside `[a-z0-9]+(-[a-z0-9]+)*`. A mapped problem keeps the fixed `upstream-fault` title, and nothing from the fault body is exposed (no fault XSLT in the MVP, Q8).
 - A new error situation means a new `BridgeError` constant with its status, type, title and outcome, plus a contract-test case.
 
 ## Sources

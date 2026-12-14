@@ -1,5 +1,6 @@
 package com.teknuro.bridge.connector;
 
+import com.teknuro.bridge.connector.ConnectorManifest.Fault;
 import com.teknuro.bridge.connector.ConnectorManifest.Operation;
 import com.teknuro.bridge.mapping.MappingException;
 import com.teknuro.bridge.mapping.XsltMapper;
@@ -14,6 +15,7 @@ import java.net.URI;
 import java.net.URL;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -35,6 +37,8 @@ public final class ConnectorBundleLoader {
 
     public static final int MAX_OPERATIONS = 2;
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9-]*");
+    private static final Pattern FAULT_MATCH = Pattern.compile("\\{[^{}\\s]+}[A-Za-z_][\\w.-]*");
+    private static final Pattern FAULT_TYPE = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
     private static final JsonMapper JSON = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
@@ -78,6 +82,7 @@ public final class ConnectorBundleLoader {
             String route = required(http.method(), "http.method") + " " + required(http.path(), "http.path");
             if (!routes.add(route)) throw new IllegalStateException("duplicate route " + route);
             if (mappers.containsKey(opId)) throw new IllegalStateException("duplicate operation id " + opId);
+            checkFaults(opId, op.faults());
             URL request = exists(root, required(required(op.request(), "request").xslt(), "request.xslt"));
             URL response = exists(root, required(required(op.response(), "response").xslt(), "response.xslt"));
             try {
@@ -92,6 +97,18 @@ public final class ConnectorBundleLoader {
         URI endpoint = EndpointAllowlist.resolve(
                 required(soap.endpointRef(), "soap.endpointRef"), urls(props), props.outbound().allowedEndpoints(), activeProfiles);
         return new ConnectorBundle(m, root, processor, schema, Map.copyOf(mappers), validator, endpoint);
+    }
+
+    /** {@code faults:} entries: an exact {@code {ns}Local} detail element, a 4xx/5xx status, a lower-case type suffix. */
+    private static void checkFaults(String opId, List<Fault> faults) {
+        if (faults == null) return;
+        for (int i = 0; i < faults.size(); i++) {
+            Fault f = faults.get(i);
+            String at = "operation " + opId + " faults[" + i + "]";
+            if (f.match() == null || !FAULT_MATCH.matcher(f.match()).matches()) throw new IllegalStateException(at + ".match must be {namespace}LocalName");
+            if (f.status() < 400 || f.status() > 599) throw new IllegalStateException(at + ".status must be 4xx or 5xx");
+            if (f.type() == null || !FAULT_TYPE.matcher(f.type()).matches()) throw new IllegalStateException(at + ".type must match " + FAULT_TYPE.pattern());
+        }
     }
 
     private static ConnectorManifest readManifest(URL root) {
