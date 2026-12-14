@@ -1,0 +1,21 @@
+Teknuro SOAP Bridge
+Copyright 2026 Teknuro B.V. (https://www.teknuro.com)
+
+Licensed under the European Union Public Licence, version 1.2 (EUPL-1.2), the text of
+which is in the LICENSE file. You may not use this work except in compliance with the
+Licence. Unless required by applicable law or agreed to in writing, software distributed
+under the Licence is distributed on an "AS IS" basis, WITHOUT WARRANTIES OR CONDITIONS OF
+ANY KIND, either express or implied.
+
+SPDX-License-Identifier: EUPL-1.2
+
+This product depends on third-party software, downloaded at build time and bundled
+unmodified in the executable jar and container image, each under its own licence:
+mainly Apache-2.0 (Spring Boot, Spring Framework, Apache CXF, Apache WSS4J, Apache
+Santuario, Apache Tomcat, Jackson, Micrometer, OpenTelemetry, networknt
+json-schema-validator), MPL-2.0 (Saxon-HE), EPL-2.0 OR LGPL-2.1 (Logback), EDL-1.0 /
+EPL-2.0 (Jakarta EE APIs, Eclipse Angus, GlassFish JAXB), CPL-1.0 (WSDL4J), MIT (SLF4J)
+and BSD (ASM, Woodstox stax2-api). See docs/third-party-licenses.md for the full list.
+
+The Maven Wrapper (mvnw, mvnw.cmd, .mvn/wrapper) is licensed to the Apache Software
+Foundation under the Apache License, Version 2.0; its notices are kept in those files.

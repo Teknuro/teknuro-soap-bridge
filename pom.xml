@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
+<project child.project.url.inherit.append.path="false" xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
@@ -14,9 +14,44 @@
 
     <groupId>com.teknuro.bridge</groupId>
     <artifactId>teknuro-soap-bridge-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <packaging>pom</packaging>
     <name>Teknuro SOAP Bridge</name>
+    <description>Stateless runtime that exposes a SOAP service as a validated REST/JSON API through declarative connector bundles (OpenAPI, WSDL/XSD, XSLT).</description>
+    <url>https://github.com/Teknuro/teknuro-soap-bridge</url>
+    <inceptionYear>2026</inceptionYear>
+
+    <organization>
+        <name>Teknuro B.V.</name>
+        <url>https://www.teknuro.com</url>
+    </organization>
+
+    <licenses>
+        <license>
+            <name>EUPL-1.2</name>
+            <url>https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <name>Teknuro B.V.</name>
+            <organization>Teknuro B.V.</organization>
+            <organizationUrl>https://www.teknuro.com</organizationUrl>
+        </developer>
+    </developers>
+
+    <scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false" child.scm.url.inherit.append.path="false">
+        <connection>scm:git:https://github.com/Teknuro/teknuro-soap-bridge.git</connection>
+        <developerConnection>scm:git:https://github.com/Teknuro/teknuro-soap-bridge.git</developerConnection>
+        <url>https://github.com/Teknuro/teknuro-soap-bridge</url>
+    </scm>
+
+    <issueManagement>
+        <system>GitHub</system>
+        <url>https://github.com/Teknuro/teknuro-soap-bridge/issues</url>
+    </issueManagement>
 
     <modules>
         <module>bridge-testkit</module>
