@@ -115,7 +115,7 @@ Slice (T0–T12) ── done
 - [x] T18: Second synthetic operation with a body, zero `bridge-runtime` diff (A15)
 - [x] T19: TLS and mTLS to the upstream (A10)
 
-#### Checkpoint E: Inputs and transport hardened
+#### Checkpoint E: Inputs and transport hardened (gate green, A8/A10/A15 mapped; awaiting review)
 
 #### Phase 6: Operations
 - [ ] T20: Actuator on port 8081: liveness, readiness, info (A12)

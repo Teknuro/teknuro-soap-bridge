@@ -538,8 +538,14 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Files:** `.../soap/{SoapInvoker,TlsConfig}.java`, `BridgeProperties.java`, `SyntheticPersonTlsIT.java`, testkit `TestCertificates` (keytool wrapper)
 
 ### Checkpoint E: Inputs and transport hardened
-- [ ] `scripts/check.sh task` green. A8, A10 and A15 (if Q7 = yes) each map to a passing test.
+- [x] `scripts/check.sh task` green. A8, A10 and A15 (if Q7 = yes) each map to a passing test. *2026-12-14: passed, 164 tests, floor guard clean; map below.*
 - [ ] Human review
+
+| SPEC §9.2 | Evidence (all passing in the 2026-12-14 run) |
+|---|---|
+| **A8** body > limit → 413, JSON depth > limit → 400 | `bridge-runtime/.../http/RequestBodyIT` (12): `bodyOverTheLimitWithContentLengthIs413`, `chunkedBodyOverTheLimitIs413`, `nestingDeeperThan32Is400`, plus 415, 64 KiB strings, unknown property, wrong type, malformed and missing body. On the synthetic POST: `SyntheticPersonRestContractIT.searchWithAnOversizedBodyIsA413ProblemMatchingThePublishedSchema` and `…NonJsonBodyIsA415…` validate against the published `Problem` schema. |
+| **A10** untrusted cert → 502; mTLS succeeds with a keystore, fails without | `SyntheticPersonTlsIT` (5): `untrustedCertificateIs502Unavailable`, `clientCertificateIsPresentedAnd200`, `serverRequiringAClientCertificateIs502`, plus `trustedCertificateIs200` and `trustedCertificateForAnotherHostIs502` (hostname check). Unit: `TlsConfigTest` (5). |
+| **A15** second operation needs no `bridge-runtime` change | Commit `69bd075` (T18): `git show 69bd075 -- bridge-runtime` is empty (21 files, all under `connectors/synthetic-person/`). The operation is exercised by `SyntheticPersonGoldenTest` (4 search cases), `SyntheticPersonE2EIT.searchPersonsPostsTheGoldenSoapRequestAndReturnsTheGoldenJson` and 4 `SyntheticPersonRestContractIT` search cases. |
 
 ## Phase 6: Operations (MVP)
 
