@@ -43,12 +43,7 @@ public final class BridgePipeline {
         return validator.acceptsBody(operationId);
     }
 
-    /** {@code body} is the parsed JSON body, or {@code null}. */
-    public String handle(String operationId, Map<String, String> path, Map<String, String> query, JsonNode body, String correlationId) {
-        return handle(operationId, path, query, body, correlationId, ms -> {});
-    }
-
-    /** {@code upstreamMs} receives the SOAP call's duration, also when it fails. */
+    /** {@code body} is the parsed JSON body, or {@code null}; {@code upstreamMs} receives the SOAP call's duration, also when it fails. */
     public String handle(String operationId, Map<String, String> path, Map<String, String> query, JsonNode body, String correlationId,
             LongConsumer upstreamMs) {
         var violations = validator.validate(operationId, path, query, body);
