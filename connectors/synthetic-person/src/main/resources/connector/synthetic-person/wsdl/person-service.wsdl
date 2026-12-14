@@ -19,6 +19,12 @@
   <wsdl:message name="GetPersonResponse">
     <wsdl:part name="parameters" element="p:GetPersonResponse"/>
   </wsdl:message>
+  <wsdl:message name="FindPersonsRequest">
+    <wsdl:part name="parameters" element="p:FindPersonsRequest"/>
+  </wsdl:message>
+  <wsdl:message name="FindPersonsResponse">
+    <wsdl:part name="parameters" element="p:FindPersonsResponse"/>
+  </wsdl:message>
   <wsdl:message name="PersonNotFound">
     <wsdl:part name="fault" element="p:PersonNotFound"/>
   </wsdl:message>
@@ -29,6 +35,10 @@
       <wsdl:output message="p:GetPersonResponse"/>
       <wsdl:fault name="PersonNotFound" message="p:PersonNotFound"/>
     </wsdl:operation>
+    <wsdl:operation name="FindPersons">
+      <wsdl:input message="p:FindPersonsRequest"/>
+      <wsdl:output message="p:FindPersonsResponse"/>
+    </wsdl:operation>
   </wsdl:portType>
 
   <wsdl:binding name="PersonBinding" type="p:PersonPortType">
@@ -38,6 +48,11 @@
       <wsdl:input><soap:body use="literal"/></wsdl:input>
       <wsdl:output><soap:body use="literal"/></wsdl:output>
       <wsdl:fault name="PersonNotFound"><soap:fault name="PersonNotFound" use="literal"/></wsdl:fault>
+    </wsdl:operation>
+    <wsdl:operation name="FindPersons">
+      <soap:operation soapAction="urn:teknuro:example:synthetic-person:v1#FindPersons"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
     </wsdl:operation>
   </wsdl:binding>
 

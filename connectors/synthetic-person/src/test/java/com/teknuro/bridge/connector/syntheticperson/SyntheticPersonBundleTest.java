@@ -25,8 +25,8 @@ class SyntheticPersonBundleTest {
         ConnectorBundle bundle = ConnectorBundleLoader.load(ConnectorBundleLoader.classpathRoot("synthetic-person"), props, Set.of());
 
         assertThat(bundle.manifest().synthetic()).isTrue();
-        assertThat(bundle.manifest().operations()).extracting(op -> op.http().path()).containsExactly("/api/v1/persons/{personId}");
-        assertThat(bundle.mappers()).containsOnlyKeys("get-person");
+        assertThat(bundle.manifest().operations()).extracting(op -> op.http().path()).containsExactly("/api/v1/persons/{personId}", "/api/v1/persons/search");
+        assertThat(bundle.mappers()).containsOnlyKeys("get-person", "search-persons");
         assertThat(bundle.endpoint()).isEqualTo(endpoint);
     }
 }

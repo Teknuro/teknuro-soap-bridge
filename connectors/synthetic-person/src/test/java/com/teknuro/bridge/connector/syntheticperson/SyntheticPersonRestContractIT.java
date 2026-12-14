@@ -1,6 +1,7 @@
 package com.teknuro.bridge.connector.syntheticperson;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
@@ -158,6 +159,52 @@ class SyntheticPersonRestContractIT {
     }
 
     @Test
+    void searchOkBodyMatchesThePublishedPersonListSchema() throws Exception {
+        wm.stubFor(post(urlEqualTo("/soap/person")).atPriority(1).withHeader("SOAPAction", containing("#FindPersons"))
+                .willReturn(aResponse().withHeader("Content-Type", "text/xml; charset=UTF-8")
+                        .withBody("<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body>"
+                                + new GoldenFileRunner(Path.of("src/test/resources/golden/search-persons")).read("found/soap-response.xml")
+                                        .replaceFirst("(?s)<\\?xml.*?\\?>", "")
+                                + "</soap:Body></soap:Envelope>")));
+
+        HttpResponse<String> response = postSearch("application/json", "{\"familyName\":\"Example\"}");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(schema("#/components/schemas/PersonList").validate(response.body(), InputFormat.JSON)).isEmpty();
+    }
+
+    @Test
+    void searchWithAnUnknownPropertyIsA400ProblemThatNamesNeitherPropertyNorValueAndSendsNothing() throws Exception {
+        HttpResponse<String> response = postSearch("application/json", "{\"familyName\":\"Example\",\"secretKey42\":\"secretValue42\"}");
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(schema("#/components/schemas/Problem").validate(response.body(), InputFormat.JSON)).isEmpty();
+        assertThat(json.readTree(response.body()).path("errors").get(0).path("rule").asString()).isEqualTo("additionalProperties");
+        assertThat(response.body()).doesNotContain("secretKey42").doesNotContain("secretValue42");
+        assertThat(wm.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void searchWithANonJsonBodyIsA415ProblemMatchingThePublishedSchema() throws Exception {
+        HttpResponse<String> response = postSearch("text/plain", "familyName=Example");
+
+        assertThat(response.statusCode()).isEqualTo(415);
+        assertThat(schema("#/components/schemas/Problem").validate(response.body(), InputFormat.JSON)).isEmpty();
+        assertThat(json.readTree(response.body()).path("type").asString()).isEqualTo("urn:teknuro:bridge:error:unsupported-media-type");
+        assertThat(wm.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void searchWithAnOversizedBodyIsA413ProblemMatchingThePublishedSchema() throws Exception {
+        HttpResponse<String> response = postSearch("application/json", "{\"familyName\":\"" + "a".repeat(256 * 1024) + "\"}");
+
+        assertThat(response.statusCode()).isEqualTo(413);
+        assertThat(schema("#/components/schemas/Problem").validate(response.body(), InputFormat.JSON)).isEmpty();
+        assertThat(json.readTree(response.body()).path("type").asString()).isEqualTo("urn:teknuro:bridge:error:payload-too-large");
+        assertThat(wm.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
     void unexpectedExceptionIsA500InternalErrorProblemWithoutItsMessage() throws Exception {
         HttpResponse<String> response = get("/test-only/boom");
 
@@ -242,6 +289,11 @@ class SyntheticPersonRestContractIT {
         JsonNode node = line;
         for (String part : dotted.split("\\.")) node = node.path(part);
         return node.isMissingNode() ? null : node.asString();
+    }
+
+    private HttpResponse<String> postSearch(String contentType, String body) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/persons/search"))
+                .header("Content-Type", contentType).POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> get(String path) throws Exception {

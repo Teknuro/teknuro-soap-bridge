@@ -21,6 +21,13 @@ operations:                           # max 2; startup fails if more
         status: 404
         type: person-not-found
     timeouts: { connectMs: 2000, receiveMs: 10000 }
+  - id: search-persons
+    http: { method: POST, path: "/api/v1/persons/search" }
+    soapOperation: "{urn:teknuro:example:synthetic-person:v1}FindPersons"
+    soapAction: "urn:teknuro:example:synthetic-person:v1#FindPersons"
+    request:  { xslt: xslt/search-persons.request.xsl,  element: "{urn:teknuro:example:synthetic-person:v1}FindPersonsRequest" }
+    response: { xslt: xslt/search-persons.response.xsl, element: "{urn:teknuro:example:synthetic-person:v1}FindPersonsResponse" }
+    timeouts: { connectMs: 2000, receiveMs: 10000 }
 security:
   wsSecurity: usernameToken
   passwordType: PasswordText          # SPEC §15 #2 default

@@ -1,0 +1,6 @@
+{
+  "persons": [
+    { "personId": "P000123", "givenName": "Ada", "familyName": "Example", "dateOfBirth": "1990-01-31", "email": "ada@example.invalid" },
+    { "personId": "P000124", "givenName": "Bo", "familyName": "Example", "dateOfBirth": "1990-01-31" }
+  ]
+}

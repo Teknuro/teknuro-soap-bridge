@@ -1,0 +1,1 @@
+{ "operation": "search-persons", "path": {}, "query": {}, "body": { "familyName": "Example", "dateOfBirth": "1990-01-31" } }

@@ -93,6 +93,29 @@ class SyntheticPersonE2EIT {
     }
 
     @Test
+    void searchPersonsPostsTheGoldenSoapRequestAndReturnsTheGoldenJson() throws Exception {
+        GoldenFileRunner search = new GoldenFileRunner(Path.of("src/test/resources/golden/search-persons"));
+        wm.stubFor(post(urlEqualTo("/soap/person")).atPriority(1)
+                .withHeader("SOAPAction", containing("#FindPersons"))
+                .willReturn(aResponse().withHeader("Content-Type", "text/xml; charset=UTF-8")
+                        .withBody("<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body>"
+                                + search.read("found/soap-response.xml").replaceFirst("(?s)<\\?xml.*?\\?>", "")
+                                + "</soap:Body></soap:Envelope>")));
+
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/persons/search"))
+                .header("Content-Type", "application/json").header("X-Correlation-ID", "corr-e2e-search")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"familyName\":\"Example\",\"dateOfBirth\":\"1990-01-31\"}")).build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        search.assertJson("found/response.json", response.body());
+        wm.verify(1, postRequestedFor(urlEqualTo("/soap/person"))
+                .withHeader("SOAPAction", containing("urn:teknuro:example:synthetic-person:v1#FindPersons"))
+                .withHeader("X-Correlation-ID", equalTo("corr-e2e-search")));
+        search.assertXml("found/soap-request.xml", sentPayload());
+    }
+
+    @Test
     void validInboundCorrelationIdIsEchoedAndSentUpstream() throws Exception {
         HttpResponse<String> response = get("/api/v1/persons/P000123", "abc.DEF_123-x");
 
@@ -131,7 +154,9 @@ class SyntheticPersonE2EIT {
     private static String sentPayload() throws Exception {
         String envelope = wm.getAllServeEvents().getFirst().getRequest().getBodyAsString();
         Document doc = SecureXml.parse(new ByteArrayInputStream(envelope.getBytes(StandardCharsets.UTF_8)));
-        Element payload = (Element) doc.getElementsByTagNameNS(NS, "GetPersonRequest").item(0);
+        // the payload is the first element inside soap:Body (GetPersonRequest, FindPersonsRequest, ...)
+        org.w3c.dom.Node payload = doc.getElementsByTagNameNS("http://schemas.xmlsoap.org/soap/envelope/", "Body").item(0).getFirstChild();
+        while (!(payload instanceof Element)) payload = payload.getNextSibling();
         var serializer = ((DOMImplementationLS) doc.getImplementation()).createLSSerializer();
         serializer.getDomConfig().setParameter("xml-declaration", false);
         return serializer.writeToString(payload);

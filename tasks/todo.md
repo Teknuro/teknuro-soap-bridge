@@ -512,9 +512,9 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Description:** Add a SYNTHETIC `search-persons` operation: `POST /api/v1/persons/search` → SOAP `FindPersons`. It touches only connector files: WSDL, XSD, `openapi.yaml`, `connector.yaml`, two XSLTs, goldens and tests.
 
 **Acceptance criteria:**
-- [ ] The task's diff touches nothing under `bridge-runtime/` (A15, stated in the commit message)
-- [ ] Goldens for `search-persons` (found, empty result) in `SyntheticPersonGoldenTest`. C4 `GoldenTest` becomes 2 × 2 operations. C5 and C7 are clean.
-- [ ] One E2E case and one contract case for the POST. The body is validated (unknown property → 400, no SOAP call).
+- [x] The task's diff touches nothing under `bridge-runtime/` (A15, stated in the commit message)
+- [x] Goldens for `search-persons` (found, empty result) in `SyntheticPersonGoldenTest`. C4 `GoldenTest` becomes 2 × 2 operations. C5 and C7 are clean.
+- [x] One E2E case and one contract case for the POST. The body is validated (unknown property → 400, no SOAP call).
 
 **Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test='SyntheticPerson*IT'`, and `git diff --stat HEAD~1 -- bridge-runtime` is empty
 **Dependencies:** T17 · **Scope:** M

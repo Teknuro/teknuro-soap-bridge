@@ -6,7 +6,7 @@ info:
   summary: SYNTHETIC EXAMPLE – not derived from any real system
   description: |
     **SYNTHETIC EXAMPLE – not derived from any real system.**
-    REST facade for the synthetic GetPerson SOAP operation, served by the Teknuro SOAP Bridge (SPEC §5.2).
+    REST facade for the synthetic GetPerson and FindPersons SOAP operations, served by the Teknuro SOAP Bridge (SPEC §5.2).
   license:
     name: Proprietary
     identifier: LicenseRef-Teknuro-Proprietary
@@ -44,6 +44,41 @@ paths:
         '400':
           $ref: '#/components/responses/Problem'
         '404':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '504':
+          $ref: '#/components/responses/Problem'
+  /api/v1/persons/search:
+    post:
+      operationId: searchPersons
+      summary: Find persons by family name and optional date of birth
+      tags: [persons]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonSearch'
+      responses:
+        '200':
+          description: The matching persons (at most 50; empty when none match)
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
           $ref: '#/components/responses/Problem'
         '500':
           $ref: '#/components/responses/Problem'
@@ -110,6 +145,31 @@ components:
           familyName: Example
           dateOfBirth: '1990-01-31'
           email: ada@example.invalid
+    PersonSearch:
+      type: object
+      additionalProperties: false
+      required: [familyName]
+      properties:
+        familyName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        dateOfBirth:
+          type: string
+          format: date
+      examples:
+        - familyName: Example
+          dateOfBirth: '1990-01-31'
+    PersonList:
+      type: object
+      additionalProperties: false
+      required: [persons]
+      properties:
+        persons:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Person'
     Problem:
       type: object
       required: [type, title, status, correlationId]
