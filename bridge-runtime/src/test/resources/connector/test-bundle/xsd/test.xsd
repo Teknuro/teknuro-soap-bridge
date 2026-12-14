@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TEST FIXTURE -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:teknuro:test" elementFormDefault="qualified">
+  <xs:element name="GetThingRequest" type="xs:string"/>
+  <xs:element name="GetThingResponse" type="xs:string"/>
+</xs:schema>

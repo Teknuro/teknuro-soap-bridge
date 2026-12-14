@@ -217,15 +217,24 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Description:** Load exactly one bundle from the classpath (`bridge.connector.id`) and validate it fail-fast, covering the subset the slice needs: files exist, XSLT/XSD compile, ≤ 2 operations, unique routes. Resolve `endpointRef` from `bridge.endpoints.*` and check it against `bridge.outbound.allowed-endpoints` (https only; http only on localhost under the `local`/`test` profiles).
 
 **Acceptance criteria:**
-- [ ] A valid synthetic bundle loads. A missing file, broken XSLT, 3 operations, or a duplicate route each fail startup with a clear message (no payload in it).
-- [ ] An endpoint not on the allowlist, `http` outside `local`/`test`, or an `endpointRef` with no URL each fail startup
-- [ ] No code path takes a destination from request data (reviewed; the router has no access to endpoint config)
+- [x] A valid synthetic bundle loads. A missing file, broken XSLT, 3 operations, or a duplicate route each fail startup with a clear message (no payload in it).
+- [x] An endpoint not on the allowlist, `http` outside `local`/`test`, or an `endpointRef` with no URL each fail startup
+- [x] No code path takes a destination from request data (reviewed; the router has no access to endpoint config). Holds so far: the only route to a URL is `ConnectorBundle.endpoint()`, set once by the loader from `bridge.endpoints.*`. There is no router yet, so T10 re-checks this.
+
+**Findings:**
+- **The SPEC §5.1 manifest example was invalid YAML.** In a flow mapping, `path: /api/v1/persons/{personId}` is a syntax error (`{` opens a nested mapping). The synthetic `connector.yaml` copied it and could never have loaded. Paths are now quoted in SPEC, the synthetic manifest and the test fixture. `SyntheticPersonBundleTest` loads the real synthetic bundle, so drift like this now fails the build.
+- **The manifest gained `soap.xsd`:** the loader has to know which schema to compile and validate payloads with. Added to SPEC §5.1 and the synthetic manifest.
+- `connector.yaml` is parsed with SnakeYAML's `SafeConstructor` (no arbitrary types) and bound to records with Jackson `FAIL_ON_UNKNOWN_PROPERTIES`, so a typo'd key (or a smuggled `endpointUrl`) fails startup. Both libraries were already on the classpath via Boot.
+- Bundle paths may not be absolute, contain `..`, `:` or `\`.
+- **Allowlist:** exact match on scheme, host, port and path (case-insensitive scheme and host; default ports filled in). Credentials, query or fragment in the URL are refused. Messages name the `endpointRef` and the config key, never the URL.
+- **Mutation-checked:** removing the operation limit, the route check, the path guard or the strict manifest binding each fails its own test.
+- **Not wired into Spring yet.** `BridgeProperties` is a `@ConfigurationProperties` record, but nothing registers it or calls the loader at startup. The runtime has no connector on its classpath, so doing it now would break `CxfBootSpikeIT`. T10 does it (criterion added there).
 
 **Verification:**
 - [ ] `./mvnw -B -ntp -pl bridge-runtime -am verify -Dtest='ConnectorBundle*Test,EndpointAllowlist*Test'`
 
 **Dependencies:** T5, T6 · **Scope:** M
-**Files:** `bridge-runtime/.../connector/{ConnectorBundle.java,ConnectorBundleLoader.java,BridgeProperties.java}`, `.../soap/EndpointAllowlist.java`, matching tests
+**Files:** `bridge-runtime/.../connector/{ConnectorBundle,ConnectorBundleLoader,ConnectorManifest,BridgeProperties}.java`, `.../soap/EndpointAllowlist.java`, matching tests, `src/test/resources/connector/test-bundle/**`, synthetic `connector.yaml` + `SyntheticPersonBundleTest`, SPEC §5.1
 
 ### T9: SoapInvoker
 **Description:** Promote the T2/T3 spike code into `SoapInvoker`. It is a shared `Dispatch<Source>` per operation in PAYLOAD mode, with the UsernameToken from `bridge.ws-security.*`, the per-operation SOAPAction, the `X-Correlation-ID` header, connect/receive timeouts and the conduit from ADR-0009. Outbound and inbound payloads are validated against the connector XSD via `SecureXml`.
@@ -261,6 +270,7 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 - [ ] `SyntheticPersonE2EIT` (`@SpringBootTest(RANDOM_PORT)`, WireMock on a real port): `GET /api/v1/persons/P000123` → 200, body equals `golden/get-person/found/response.json` (SPEC §9.1-1)
 - [ ] WireMock verifies the received body equals the golden request after C14N, plus the UsernameToken, SOAPAction and `X-Correlation-ID` (§9.1-2, -3, -4)
 - [ ] `X-Correlation-ID` echoes a valid inbound value; an invalid or absent one yields a UUID (§9.1-7)
+- [ ] The loader runs at startup from `bridge.connector.id` + `BridgeProperties` + active profiles (T8 carry-over): a context with a broken bundle or unallowlisted endpoint fails to start (one test). The router reads routes from `ConnectorBundle.manifest()` only and never sees `endpoint()`
 
 **Verification:**
 - [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test=SyntheticPersonE2EIT`

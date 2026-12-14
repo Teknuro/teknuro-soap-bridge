@@ -170,13 +170,14 @@ version: 1.0.0
 synthetic: true                       # shown in /actuator/info; must be false for real connectors
 soap:
   wsdl: wsdl/person-service.wsdl
+  xsd: xsd/person.xsd                 # validates request/response payloads
   service: "{urn:teknuro:example:synthetic-person:v1}PersonService"
   port: "{urn:teknuro:example:synthetic-person:v1}PersonPort"
   soapVersion: "1.1"
   endpointRef: person-service         # NOT a URL; resolved from deployment config (§7.3)
 operations:                           # max 2; startup fails if more
   - id: get-person
-    http: { method: GET, path: /api/v1/persons/{personId} }
+    http: { method: GET, path: "/api/v1/persons/{personId}" }   # quoted: { } inside a flow mapping
     soapOperation: "{urn:teknuro:example:synthetic-person:v1}GetPerson"
     soapAction: "urn:teknuro:example:synthetic-person:v1#GetPerson"
     request:  { xslt: xslt/get-person.request.xsl,  element: "{urn:teknuro:example:synthetic-person:v1}GetPersonRequest" }

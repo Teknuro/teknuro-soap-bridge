@@ -1,0 +1,21 @@
+# TEST FIXTURE for ConnectorBundleLoaderTest: a minimal valid bundle. Not a real connector.
+id: test-bundle
+version: 0.0.1
+synthetic: true
+soap:
+  wsdl: wsdl/test.wsdl
+  xsd: xsd/test.xsd
+  service: "{urn:teknuro:test}TestService"
+  port: "{urn:teknuro:test}TestPort"
+  soapVersion: "1.1"
+  endpointRef: test-service
+operations:
+  - id: get-thing
+    http: { method: GET, path: "/api/v1/things/{thingId}" }
+    soapOperation: "{urn:teknuro:test}GetThing"
+    soapAction: "urn:teknuro:test#GetThing"
+    request:  { xslt: xslt/get-thing.request.xsl,  element: "{urn:teknuro:test}GetThingRequest" }
+    response: { xslt: xslt/get-thing.response.xsl, element: "{urn:teknuro:test}GetThingResponse" }
+    timeouts: { connectMs: 2000, receiveMs: 10000 }
+security:
+  wsSecurity: none

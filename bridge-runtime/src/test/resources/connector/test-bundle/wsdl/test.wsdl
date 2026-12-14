@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TEST FIXTURE: the loader only checks this file exists (T8); CXF loads WSDLs in T9. -->
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" targetNamespace="urn:teknuro:test"/>
