@@ -11,13 +11,15 @@ spring:
     resources:
       add-mappings: false   # no static content: an unknown path is a 404 problem, not a match on /** (T13)
 bridge:
+  tracing:
+    propagate-upstream: true   # Q10: send W3C traceparent to the SOAP service; false sends only X-Correlation-ID
   http:
     max-body-bytes: 262144   # SPEC §7.2: 256 KiB, set explicitly. Raising it is an "ask first" change (SPEC §13).
 info:
   runtime:
     version: "@project.version@"   # filtered by spring-boot-starter-parent at build time
 management:
-  # SPEC §5.5: a separate port, never routed through the public ingress. Only health and info (prometheus: T21).
+  # SPEC §5.5: a separate port, never routed through the public ingress. Only health, info and prometheus.
   server:
     port: 8081
   endpoints:
@@ -25,7 +27,7 @@ management:
       default: none
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       access: read-only
@@ -35,6 +37,15 @@ management:
       show-components: never
     info:
       access: read-only
+    prometheus:
+      access: read-only
+  # ADR-0010: nothing leaves the process unless configured. OTLP spans/logs need an endpoint
+  # (MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT); the OTLP metrics push would default to localhost,
+  # so it is off until MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=true and ..._URL are set. Prometheus is pull-only.
+  otlp:
+    metrics:
+      export:
+        enabled: false
   info:
     env:
       enabled: true   # exposes only the info.* keys above

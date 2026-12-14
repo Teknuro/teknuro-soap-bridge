@@ -12,6 +12,18 @@ import com.teknuro.bridge.soap.SoapInvoker;
 import com.teknuro.bridge.soap.TlsProperties;
 import com.teknuro.bridge.soap.WsSecurityCredentials;
 import java.util.Set;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.binder.MeterBinder;
+import io.micrometer.observation.ObservationFilter;
+import io.micrometer.observation.ObservationRegistry;
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.server.observation.ServerRequestObservationContext;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -38,8 +50,41 @@ public class BridgeConfiguration {
     }
 
     @Bean
-    BridgePipeline bridgePipeline(ConnectorBundle bundle, SoapInvoker invoker) {
-        return new BridgePipeline(bundle.mappers(), bundle.validator(), invoker);
+    BridgePipeline bridgePipeline(ConnectorBundle bundle, SoapInvoker invoker, ObjectProvider<ObservationRegistry> observations,
+            ObjectProvider<Tracer> tracer, ObjectProvider<Propagator> propagator,
+            @Value("${bridge.tracing.propagate-upstream:true}") boolean propagateUpstream) {
+        Supplier<Map<String, String>> traceHeaders = Map::of;
+        Tracer t = tracer.getIfAvailable();
+        Propagator p = propagator.getIfAvailable();
+        if (propagateUpstream && t != null && p != null) {
+            traceHeaders = () -> {
+                Map<String, String> headers = new HashMap<>();
+                var context = t.currentTraceContext().context();
+                if (context != null) p.inject(context, headers, Map::put);
+                return headers;
+            };
+        }
+        return new BridgePipeline(bundle.mappers(), bundle.validator(), invoker,
+                observations.getIfAvailable(() -> ObservationRegistry.NOOP), bundle.manifest().id(), traceHeaders);
+    }
+
+    /** {@code bridge.connector.info} = 1, tagged with the connector's identity (ADR-0010). */
+    @Bean
+    MeterBinder connectorInfoGauge(ConnectorBundle bundle) {
+        var m = bundle.manifest();
+        return registry -> Gauge.builder("bridge.connector.info", () -> 1)
+                .description("The loaded connector bundle")
+                .tags("connector", m.id(), "version", m.version(), "synthetic", String.valueOf(m.synthetic()))
+                .register(registry);
+    }
+
+    /** Server spans keep the route template but not the raw URL: path values can be personal data (SPEC §6). */
+    @Bean
+    ObservationFilter dropRawUrl() {
+        return context -> {
+            if (context instanceof ServerRequestObservationContext) context.removeHighCardinalityKeyValue("http.url");
+            return context;
+        };
     }
 
     /** Routes come from the manifest only; the router never sees the endpoint (SPEC §7.3). */
@@ -66,7 +111,7 @@ public class BridgeConfiguration {
     @Bean
     FilterRegistrationBean<RequestLogFilter> requestLogFilter(ConnectorBundle bundle) {
         var registration = new FilterRegistrationBean<>(new RequestLogFilter(bundle.manifest().id()));
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2); // inside Boot's observation filter (+1): the line carries trace ids
         return registration;
     }
 }

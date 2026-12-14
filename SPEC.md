@@ -139,7 +139,7 @@ Dependencies point one way: connectors → runtime. The runtime never imports co
 | ADR-0007 | WS-Security limited to UsernameToken via WSS4J | Decided (user) |
 | ADR-0008 | Error model: RFC 9457 `application/problem+json` and the status mapping in §5.3 | Accepted (Checkpoint C) |
 | ADR-0009 | HTTP conduit: keep the `java.net.http` default, map failures on the first cause, one overall deadline per call | Accepted (Checkpoint A) |
-| ADR-0010 | Observability: ECS JSON logs, OpenTelemetry tracing, Prometheus metrics | Logging accepted (Checkpoint C); tracing and metrics proposed |
+| ADR-0010 | Observability: ECS JSON logs, OpenTelemetry tracing, Prometheus metrics | Accepted (logging at Checkpoint C, tracing and metrics in T21) |
 
 ADRs go in `docs/adr/NNNN-title.md` (Context, Decision, Consequences, Sources).
 
@@ -577,7 +577,7 @@ static BridgeError fromTransportFailure(WebServiceException failure) {
 4. **Payload logging opt-in.** No opt-in at all for the MVP, or an opt-in flag (`bridge.logging.payloads=true`) that is refused under the `prod` profile? *Proposed: no opt-in in the MVP; simplest and safest.*
 5. **Resolved 2026-12-14: networknt `json-schema-validator` 3.0.9 (ADR-0004).** ~~OpenAPI runtime validator library~~ (new dependency): `com.atlassian.oai:swagger-request-validator-core` vs `com.networknt:json-schema-validator` on schemas extracted from the OpenAPI file. *Proposed: decide in ADR-0004 after checking which supports OpenAPI 3.1 and Jackson 3.*
 6. **Limits.** Request body 256 KiB, JSON depth 32, XML depth 64, upstream response 5 MiB, timeouts 2 s connect / 10 s receive. Acceptable?
-7. **Trace propagation.** Send W3C `traceparent` to the upstream SOAP service, or only `X-Correlation-ID`? *Proposed: both, configurable.*
+7. **Resolved 2026-12-14: both, configurable (Q10, T21).** ~~Trace propagation.~~ W3C `traceparent` plus `X-Correlation-ID`; `bridge.tracing.propagate-upstream=false` sends only the correlation id (ADR-0010).
 8. **Resolved 2026-12-14: yes (T19).** ~~Test certificates for TLS and mTLS tests.~~ Generated at test time with `keytool` by the testkit's `TestCertificates`, in a temp directory; nothing committed, no new dependency.
 9. **Base image and registry.** `eclipse-temurin:25-jre` or distroless Java 25? Where are images pushed?
 10. **CI platform.** GitHub Actions, or something else?

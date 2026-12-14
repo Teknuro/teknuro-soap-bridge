@@ -23,6 +23,9 @@ public class RequestLogFilter extends OncePerRequestFilter {
     /** Set by the problem handler: the SPEC §6 outcome for a failed request. */
     public static final String OUTCOME = RequestLogFilter.class.getName() + ".outcome";
 
+    /** Set by the controller: the SOAP call's duration in ms, when one was made. */
+    public static final String UPSTREAM_DURATION = RequestLogFilter.class.getName() + ".upstreamDuration";
+
     private static final Logger LOG = LoggerFactory.getLogger(RequestLogFilter.class);
 
     private final String connector;
@@ -48,6 +51,8 @@ public class RequestLogFilter extends OncePerRequestFilter {
                     .addKeyValue("durationMs", (System.nanoTime() - start) / 1_000_000);
             Object operation = request.getAttribute(OPERATION);
             if (operation != null) line = line.addKeyValue("operation", operation);
+            Object upstream = request.getAttribute(UPSTREAM_DURATION);
+            if (upstream != null) line = line.addKeyValue("upstreamDurationMs", upstream);
             Object route = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
             if (route != null) line = line.addKeyValue("http.route", route);
             line.log("request completed");

@@ -570,10 +570,10 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 - **Propagation:** W3C `traceparent` to the upstream, per Q10.
 
 **Acceptance criteria:**
-- [ ] `SyntheticPersonObservabilityIT` with an in-memory exporter (Q9): one request → a server span and a `soap.call get-person` child span with the same trace id, and no payload attributes
-- [ ] `/actuator/prometheus` shows `bridge_soap_calls_seconds_count{connector="synthetic-person",operation="get-person",outcome="success"}` and `bridge_connector_info{…,synthetic="true"}`. No tag holds a path value or correlation id (cardinality and personal data).
-- [ ] The log line has `traceId`/`spanId` matching the span, and `upstreamDurationMs` ≤ `durationMs`. The canary test still passes.
-- [ ] `traceparent` reaches WireMock when propagation is on, and doesn't when it's off
+- [x] `SyntheticPersonObservabilityIT` with an in-memory exporter (Q9): one request → a server span and a `soap.call get-person` child span with the same trace id, and no payload attributes
+- [x] `/actuator/prometheus` shows `bridge_soap_calls_seconds_count{connector="synthetic-person",operation="get-person",outcome="success"}` and `bridge_connector_info{…,synthetic="true"}`. No tag holds a path value or correlation id (cardinality and personal data).
+- [x] The log line has `traceId`/`spanId` matching the span, and `upstreamDurationMs` ≤ `durationMs`. The canary test still passes.
+- [x] `traceparent` reaches WireMock when propagation is on, and doesn't when it's off
 
 **Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test='SyntheticPersonObservabilityIT,SyntheticPersonLogCanaryIT'`
 **Dependencies:** T20, Q9, Q10 · **Scope:** M

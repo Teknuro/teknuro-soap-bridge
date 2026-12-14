@@ -93,11 +93,19 @@ public final class SoapInvoker implements AutoCloseable {
      * @throws UpstreamException for every upstream failure
      */
     public Document invoke(String operationId, String payloadXml, String correlationId) {
+        return invoke(operationId, payloadXml, correlationId, Map.of());
+    }
+
+    /** {@code traceHeaders}: W3C trace context for the upstream (Q10), already filtered by the caller. */
+    public Document invoke(String operationId, String payloadXml, String correlationId, Map<String, String> traceHeaders) {
         Dispatch<Source> dispatch = dispatches.get(operationId);
         if (dispatch == null) throw new IllegalArgumentException("unknown operation " + operationId);
         Document request = validatedRequest(payloadXml);
 
-        dispatch.getRequestContext().put(MessageContext.HTTP_REQUEST_HEADERS, Map.of(CORRELATION_HEADER, List.of(correlationId)));
+        Map<String, List<String>> headers = new HashMap<>();
+        traceHeaders.forEach((name, value) -> headers.put(name, List.of(value)));
+        headers.put(CORRELATION_HEADER, List.of(correlationId));
+        dispatch.getRequestContext().put(MessageContext.HTTP_REQUEST_HEADERS, headers);
         Response<Source> pending = dispatch.invokeAsync(new DOMSource(request));
         Source response;
         try {

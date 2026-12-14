@@ -28,7 +28,8 @@ public final class BridgeController {
         request.setAttribute(RequestLogFilter.OPERATION, operationId);
         String correlationId = (String) request.getAttribute(CorrelationIdFilter.ATTRIBUTE);
         JsonNode body = pipeline.acceptsBody(operationId) ? RequestBodyReader.read(request, maxBodyBytes) : null;
-        String json = pipeline.handle(operationId, path, query, body, correlationId);
+        String json = pipeline.handle(operationId, path, query, body, correlationId,
+                ms -> request.setAttribute(RequestLogFilter.UPSTREAM_DURATION, ms));
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(json);
     }
 }
