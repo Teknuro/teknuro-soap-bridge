@@ -1,0 +1,43 @@
+# ADR-0008: Error model: RFC 9457 problem+json with a fixed status mapping
+
+- **Status:** Accepted (Checkpoint C, 2026-12-14)
+- **Evidence:** `SyntheticPersonRestContractIT`, `RequestValidatorTest`, `SyntheticPersonSoapContractIT`
+
+## Context
+
+API callers need errors they can act on. Error responses must never leak what the bridge handles: payloads, SOAP fault strings, upstream hostnames or URLs, stack traces, credentials, or the submitted values that failed validation (SPEC §5.3, §7.6). The upstream fails in distinct ways (timeout, refused connection, invalid response, SOAP Fault), and callers and dashboards need to tell them apart.
+
+## Decision
+
+Every error is `application/problem+json` (RFC 9457), produced in one place, `ProblemAdvice`, from one enum, `BridgeError`:
+
+| Situation | Exception | Status | `type` (`urn:teknuro:bridge:error:` + …) | Log `outcome` |
+|---|---|---|---|---|
+| Path or query breaks `openapi.yaml` | `InvalidRequestException` | 400 | `invalid-request` | `invalid_request` |
+| SOAP Fault (unmapped) | `UpstreamException.Fault` | 502 | `upstream-fault` | `fault` |
+| Response not safe, well-formed or XSD-valid | `UpstreamException.InvalidResponse` | 502 | `upstream-invalid-response` | `invalid_response` |
+| Refused, reset, empty response, TLS failure | `UpstreamException.Unavailable` | 502 | `upstream-unavailable` | `unavailable` |
+| Connect, receive or overall-deadline timeout | `UpstreamException.Timeout` | 504 | `upstream-timeout` | `timeout` |
+| Our mapping failed or produced XSD-invalid XML | `MappingException` | 500 | `mapping-error` | `error` |
+| Any other runtime exception | — | 500 | `internal-error` | `error` |
+
+The body is exactly `type`, `title` (fixed per type), `status` and `correlationId`. A 400 adds `errors[]` of `{path: "<in>.<name>", rule: <JSON Schema keyword>}`.
+
+Exceptions are built so they can't leak:
+- `UpstreamException`, `MappingException` and `XmlRejectedException` have fixed messages and **no cause** (`super(msg, null, false, false)`). CXF, Saxon and parser messages can quote the document, so nothing upstream is kept.
+- `ProblemAdvice` never reads an exception message.
+- CXF reports its own response-parsing failures as `SOAPFaultException`, the same type as a real Fault. `SoapInvoker` checks the cause chain for `XMLStreamException` first, so those become `invalid-response`, not `upstream-fault` (T9).
+
+## Consequences
+
+- Every body produced in `SyntheticPersonRestContractIT` validates against the published `Problem` schema (C6). Removing `title` fails that check (mutation-checked in T11). The 400 body never contains the submitted value, and the 502 body never contains upstream text or `localhost`.
+- **Not yet (backlog):**
+  - per-connector fault mapping (`connector.yaml` `faults:`, e.g. `PersonNotFound` → 404 `person-not-found`); until then every SOAP Fault is 502;
+  - 413 `payload-too-large` and 415 `unsupported-media-type` arrive with request bodies;
+  - Spring's own 404/405 still use Boot's default error body, not problem+json.
+- A new error situation means a new `BridgeError` constant with its status, type, title and outcome, plus a contract-test case.
+
+## Sources
+
+- RFC 9457, Problem Details for HTTP APIs: https://www.rfc-editor.org/rfc/rfc9457
+- SPEC §5.3 (error table), §7.6 (secrets), §12 (exceptions mapped once)

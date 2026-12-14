@@ -374,9 +374,19 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Files:** `bridge-runtime/.../observability/RequestLogFilter.java`, `bridge-runtime/src/main/resources/application.yaml`, `bridge-testkit/.../LogCanary.java`, `connectors/synthetic-person/src/test/java/.../SyntheticPersonLogCanaryIT.java`
 
 ### Checkpoint C: First vertical slice complete
-- [ ] SPEC §9.1 items 1–7 each map to a passing test (list them in the PR)
-- [ ] `./mvnw -B -ntp clean verify` green from a clean clone; `scripts/check.sh task` green under the agreed C4 phase
-- [ ] C5 and C7 pass; `gitleaks git --redact --no-banner` clean
-- [ ] ADR-0004, ADR-0008 (error model) and ADR-0010 (observability, logging part) written
-- [ ] Synthetic label visible in README, artefacts and `connector.yaml`
+- [x] SPEC §9.1 items 1–7 each map to a passing test (latest reports, 2026-12-14):
+
+  | §9.1 | Requirement | Passing test(s) |
+  |---|---|---|
+  | 1 | `GET /api/v1/persons/P000123` → 200, body = `found/response.json` | `SyntheticPersonE2EIT.getPersonReturnsTheGoldenJsonAndSendsTheGoldenSoapRequest` |
+  | 2 | Outbound SOAP body = `found/soap-request.xml` after C14N, and XSD-valid before sending | same E2E test (the body WireMock received, C14N); `SyntheticPersonGoldenTest.requestMappingEqualsGoldenAndValidatesAgainstTheXsd` (found, not-found); `SyntheticPersonSoapContractIT.schemaInvalidOutboundPayloadIsRefusedBeforeSendingAndNeverReachesTheLogs` (0 requests sent) |
+  | 3 | UsernameToken, `SOAPAction`, `X-Correlation-ID`, verified by WireMock | E2E test above; `SyntheticPersonSoapContractIT.foundSendsValidPayloadWithUsernameTokenSoapActionAndCorrelationIdAndReturnsValidatedResponse` |
+  | 4 | SOAP response validated against `person.xsd` before mapping | `SyntheticPersonSoapContractIT.schemaInvalidResponseIsInvalidResponseWithoutPayloadText`; `SyntheticPersonRestContractIT.upstreamFailureIsA502ProblemMatchingThePublishedSchema` |
+  | 5 | `not-an-id` → 400 problem+json, zero SOAP calls | `SyntheticPersonRestContractIT.invalidPersonIdIsA400ProblemThatNamesTheFieldNotTheValueAndSendsNothing` |
+  | 6 | One ECS line with `correlationId`, `operation`, `http.status`, `outcome`, `durationMs`; canaries in request and mock response in no output | `SyntheticPersonLogCanaryIT.successPathLogsOneSummaryLineAndNoCanary` |
+  | 7 | `X-Correlation-ID` echoes a valid inbound value, else a UUID | `SyntheticPersonE2EIT.validInboundCorrelationIdIsEchoedAndSentUpstream`, `.absentOrInvalidCorrelationIdIsReplacedWithAUuid` |
+- [x] `./mvnw -B -ntp clean verify` green from a clean clone; `scripts/check.sh task` green under `Current phase: slice` (104 tests, all C4 slice categories met)
+- [x] C5 Redocly: valid, 0 warnings. C7 xmllint: all 4 golden payloads validate. `gitleaks git --redact --no-banner`: 15 commits, no leaks. (C15 Trivy fs was also clean at T11.)
+- [x] ADR-0004 (T11), ADR-0008 (error model), ADR-0010 (observability, logging part) written
+- [x] Synthetic label in the connector README, `pom.xml`, WSDL, XSD, `openapi.yaml`, XSLTs, golden XML, test classes, and `connector.yaml` (`synthetic: true`). The golden `.json` files can't carry a comment; the connector README labels them. There's no repo-root README yet. `/actuator/info` doesn't show the flag yet because Actuator isn't added (backlog).
 - [ ] **Human review, then detail the backlog into tasks**

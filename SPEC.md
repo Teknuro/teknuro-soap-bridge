@@ -137,9 +137,9 @@ Dependencies point one way: connectors → runtime. The runtime never imports co
 | ADR-0005 | Each connector is its own Maven module, added to the image as a separate layer | Decided (user) |
 | ADR-0006 | One hardened XML parser factory used for every XML parse | Proposed |
 | ADR-0007 | WS-Security limited to UsernameToken via WSS4J | Decided (user) |
-| ADR-0008 | Error model: RFC 9457 `application/problem+json` and the status mapping in §5.3 | Proposed |
+| ADR-0008 | Error model: RFC 9457 `application/problem+json` and the status mapping in §5.3 | Accepted (Checkpoint C) |
 | ADR-0009 | HTTP conduit: keep the `java.net.http` default, map failures on the first cause, one overall deadline per call | Accepted (Checkpoint A) |
-| ADR-0010 | Observability: ECS JSON logs, OpenTelemetry tracing, Prometheus metrics | Proposed |
+| ADR-0010 | Observability: ECS JSON logs, OpenTelemetry tracing, Prometheus metrics | Logging accepted (Checkpoint C); tracing and metrics proposed |
 
 ADRs go in `docs/adr/NNNN-title.md` (Context, Decision, Consequences, Sources).
 

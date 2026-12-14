@@ -13,3 +13,5 @@ One operation, `get-person`: `GET /api/v1/persons/{personId}` → SOAP `GetPerso
 | `src/test/resources/golden/get-person/<case>/` | Golden SOAP body payloads: `found`, `not-found` (fault detail) |
 
 All personal data in this module is invented and uses `example.invalid` addresses.
+
+The golden `.json` files can't carry a comment, so this README is their synthetic label: everything under `src/test/resources/golden/` is a SYNTHETIC EXAMPLE – not derived from any real system.
