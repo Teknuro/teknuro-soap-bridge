@@ -450,9 +450,20 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Dependencies:** T14, T15 · **Scope:** S
 **Files:** `SyntheticPersonLogCanaryIT.java`
 
+### T16b: Contract tests for the 500 problem bodies *(added at Checkpoint D)*
+**Description:** Checkpoint D found that 500 `mapping-error` and 500 `internal-error` had no HTTP-level problem-body test. Add both to `SyntheticPersonRestContractIT`.
+
+**Acceptance criteria:**
+- [x] A bundle copy whose request XSLT emits an XSD-invalid element → 500 `mapping-error`, body valid against `Problem`, correlation id matches the header, no request value echoed, WireMock sees 0 requests
+- [x] A test-only controller that throws an unexpected exception → 500 `internal-error`, body valid against `Problem`, no exception message or class name in the body
+
+**Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test='SyntheticPersonRestContractIT*'`
+**Dependencies:** T16 · **Scope:** S
+**Files:** `SyntheticPersonRestContractIT.java`, `FastBundle.java` (generalised to `copyAs` + `edit`)
+
 ### Checkpoint D: Error paths complete
 - [x] `scripts/check.sh task` green. `FaultMappingIT`, `UpstreamFailureIT` and `LogCanaryIT` are at their MVP minimums (still `Current phase: slice`). *2026-12-14: passed, 125 tests; FaultMappingIT 3/2, UpstreamFailureIT 6/4, LogCanaryIT 5/5.*
-- [ ] Every error status in SPEC §5.3 that exists so far has a contract-tested problem body. *Open: the two 500 types have no HTTP-level test (map below).*
+- [x] Every error status in SPEC §5.3 that exists so far has a contract-tested problem body. *Closed by T16b: both 500 types now tested over HTTP (map below).*
 - [ ] Human review
 
 **SPEC §5.3 → contract test** (each body validated against the published `Problem` schema unless marked):
@@ -467,8 +478,8 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 | 502 `upstream-invalid-response` | `SyntheticPersonRestContractIT.upstreamFailureIsA502ProblemMatchingThePublishedSchema` |
 | 502 `upstream-unavailable` | `SyntheticPersonUpstreamFailureIT` reset, empty response, closed port; redirect → 502 (`redirectIsNotFollowed`, type not pinned) |
 | 504 `upstream-timeout` | `SyntheticPersonUpstreamFailureIT` late headers, trickling body |
-| 500 `mapping-error` | **gap**: only invoker-level (`SyntheticPersonSoapContractIT.schemaInvalidOutboundPayloadIsRefusedBeforeSendingAndNeverReachesTheLogs` throws `MappingException`); no HTTP problem body tested |
-| 500 `internal-error` | **gap**: no test |
+| 500 `mapping-error` | `SyntheticPersonRestContractIT.WithABrokenRequestMapping.xsdInvalidRequestMappingIsA500MappingErrorProblemAndSendsNothing` (T16b) |
+| 500 `internal-error` | `SyntheticPersonRestContractIT.unexpectedExceptionIsA500InternalErrorProblemWithoutItsMessage` (T16b, test-only throwing controller) |
 | 413 / 415 | not built yet (T17) |
 
 ## Phase 5: Inputs and transport (MVP)

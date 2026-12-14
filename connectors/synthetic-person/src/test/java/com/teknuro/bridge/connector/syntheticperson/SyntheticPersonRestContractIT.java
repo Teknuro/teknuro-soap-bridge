@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -31,9 +32,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.NestedTestConfiguration;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.dataformat.yaml.YAMLMapper;
@@ -46,7 +51,10 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @ExtendWith(OutputCaptureExtension.class)
+@Import(SyntheticPersonRestContractIT.ThrowingController.class)
 class SyntheticPersonRestContractIT {
+
+    private static final String SECRET = "InternalCanary" + UUID.randomUUID().toString().replace("-", "");
 
     private static final String OPENAPI = "/connector/synthetic-person/openapi.yaml";
 
@@ -147,6 +155,72 @@ class SyntheticPersonRestContractIT {
         assertThat(problem.path("correlationId").asString()).isEqualTo(response.headers().firstValue("X-Correlation-ID").orElseThrow());
         assertThat(wm.getAllServeEvents()).isEmpty();
         assertSummaryLine(output, "405");
+    }
+
+    @Test
+    void unexpectedExceptionIsA500InternalErrorProblemWithoutItsMessage() throws Exception {
+        HttpResponse<String> response = get("/test-only/boom");
+
+        assertThat(response.statusCode()).isEqualTo(500);
+        assertThat(response.headers().firstValue("Content-Type")).hasValueSatisfying(ct -> assertThat(ct).startsWith("application/problem+json"));
+        assertThat(schema("#/components/schemas/Problem").validate(response.body(), InputFormat.JSON)).isEmpty();
+        JsonNode problem = json.readTree(response.body());
+        assertThat(problem.path("type").asString()).isEqualTo("urn:teknuro:bridge:error:internal-error");
+        assertThat(problem.path("correlationId").asString()).isEqualTo(response.headers().firstValue("X-Correlation-ID").orElseThrow());
+        assertThat(response.body()).doesNotContain(SECRET).doesNotContain("IllegalStateException");
+    }
+
+    /** Own context on a bundle copy whose request XSLT emits an element the XSD doesn't allow (a connector bug). */
+    @Nested
+    @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+    @ActiveProfiles("test")
+    class WithABrokenRequestMapping {
+
+        static final String ID = "synthetic-person-broken-mapping";
+
+        static {
+            FastBundle.edit(FastBundle.copyAs(ID), "xslt/get-person.request.xsl",
+                    x -> x.replace("<p:personId>", "<p:unexpected>").replace("</p:personId>", "</p:unexpected>"));
+        }
+
+        @DynamicPropertySource
+        static void brokenConfig(DynamicPropertyRegistry registry) {
+            registry.add("bridge.connector.id", () -> ID);
+            registry.add("bridge.endpoints.person-service.url", () -> wm.baseUrl() + "/soap/person");
+            registry.add("bridge.outbound.allowed-endpoints[0]", () -> wm.baseUrl() + "/soap/person");
+            registry.add("bridge.ws-security.username", () -> "synthetic-user");
+            registry.add("bridge.ws-security.password", () -> UUID.randomUUID().toString());
+        }
+
+        @LocalServerPort
+        int brokenPort;
+
+        @Test
+        void xsdInvalidRequestMappingIsA500MappingErrorProblemAndSendsNothing() throws Exception {
+            wm.resetAll();
+
+            HttpResponse<String> response = http.send(HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + brokenPort + "/api/v1/persons/P000123")).GET().build(), HttpResponse.BodyHandlers.ofString());
+
+            assertThat(response.statusCode()).isEqualTo(500);
+            assertThat(response.headers().firstValue("Content-Type")).hasValueSatisfying(ct -> assertThat(ct).startsWith("application/problem+json"));
+            assertThat(schema("#/components/schemas/Problem").validate(response.body(), InputFormat.JSON)).isEmpty();
+            JsonNode problem = json.readTree(response.body());
+            assertThat(problem.path("type").asString()).isEqualTo("urn:teknuro:bridge:error:mapping-error");
+            assertThat(problem.path("correlationId").asString()).isEqualTo(response.headers().firstValue("X-Correlation-ID").orElseThrow());
+            assertThat(response.body()).doesNotContain("P000123").doesNotContain("unexpected");
+            assertThat(wm.getAllServeEvents()).isEmpty();
+        }
+    }
+
+    /** TEST ONLY: an endpoint that fails in a way the bridge doesn't anticipate, to reach the internal-error handler. */
+    @RestController
+    static class ThrowingController {
+        @GetMapping("/test-only/boom")
+        String boom() {
+            throw new IllegalStateException(SECRET);
+        }
     }
 
     // --- helpers ---
