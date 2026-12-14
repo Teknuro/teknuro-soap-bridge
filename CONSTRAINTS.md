@@ -21,7 +21,7 @@ These hold from the first commit and need no numbers:
   - no `Assumptions.assume*` that can skip in CI
   - no `-DskipTests`, `-Dmaven.test.skip`, `-DskipITs` or `testFailureIgnore`
   - no `<skip>true</skip>` on surefire, failsafe, enforcer or any scan
-- **No deleted tests and no removed assertions** in a test that stays.
+- **No deleted tests and no removed assertions** in a test that stays. One exception, for an intended contract change: an assertion line may be replaced by one in the same file that is identical except for the arguments of its final matcher call (same subject, same matcher, e.g. `containsExactly("a")` → `containsExactly("a", "b")`). Weakening the matcher or deleting the line is still a violation.
 - **No silenced checks:**
   - no `|| true`, `continue-on-error`, `--exit-code 0` or lowered `--severity`
   - no new `.trivyignore` / `.gitleaksignore` entries and no `gitleaks:allow` without a row in Exceptions

@@ -172,9 +172,17 @@ public class FloorGuard {
         }
 
         for (String f : deleted) if (TEST_FILE.matcher(f).find()) findings.add(new Finding("test-deleted", f, "file deleted"));
+        // A removed assertion is allowed only as an expected-value update: the same file adds a line that is identical
+        // except for the arguments of the final matcher call (same subject, same matcher). Each added line pairs once.
+        var replacements = new ArrayList<Line>();
+        for (Line l : added) if (ASSERTION.matcher(l.text()).find()) replacements.add(l);
         for (Line l : removed) {
             if (TEST_FILE.matcher(l.file()).find() && !deleted.contains(l.file()) && ASSERTION.matcher(l.text()).find()) {
-                findings.add(new Finding("assertion-removed", l.file(), l.text()));
+                String shape = matcherShape(l.text());
+                Line pair = shape == null ? null : replacements.stream()
+                        .filter(a -> a.file().equals(l.file()) && shape.equals(matcherShape(a.text()))).findFirst().orElse(null);
+                if (pair != null) replacements.remove(pair);
+                else findings.add(new Finding("assertion-removed", l.file(), l.text()));
             }
         }
 
@@ -208,6 +216,36 @@ public class FloorGuard {
         }
         System.err.println("\nEach is a move that lowers the bar. Fix the code, or route it through a tracked exception.");
         System.exit(1);
+    }
+
+    /**
+     * The line with the final matcher call's arguments blanked: {@code x.containsExactly("a");} → {@code x.containsExactly(…);}.
+     * {@code null} unless the line ends with a method call ({@code .name(...)}, optional {@code ;}). String and char
+     * literals are skipped when matching parentheses.
+     */
+    static String matcherShape(String line) {
+        String s = line.strip();
+        if (s.endsWith(";")) s = s.substring(0, s.length() - 1).stripTrailing();
+        if (!s.endsWith(")")) return null;
+        int close = s.length() - 1, open = -1;
+        var opens = new java.util.ArrayDeque<Integer>();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '"' || c == '\'') {
+                for (i++; i < s.length() && s.charAt(i) != c; i++) if (s.charAt(i) == '\\') i++;
+            } else if (c == '(') {
+                opens.push(i);
+            } else if (c == ')') {
+                if (opens.isEmpty()) return null;
+                int o = opens.pop();
+                if (i == close) open = o;
+            }
+        }
+        if (open < 0 || !opens.isEmpty()) return null;
+        int name = open;
+        while (name > 0 && Character.isJavaIdentifierPart(s.charAt(name - 1))) name--;
+        if (name == open || name == 0 || s.charAt(name - 1) != '.') return null;
+        return s.substring(0, open) + "(…)";
     }
 
     private static String pathOf(String s) {
