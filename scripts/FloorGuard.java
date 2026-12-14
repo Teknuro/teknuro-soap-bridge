@@ -99,6 +99,7 @@ public class FloorGuard {
     }
 
     public static void main(String[] args) throws IOException {
+        selfCheck();
         String base = "origin/main";
         for (int i = 0; i < args.length; i++) if (args[i].equals("--base") && i + 1 < args.length) base = args[i + 1];
 
@@ -219,12 +220,16 @@ public class FloorGuard {
     }
 
     /**
-     * The line with the final matcher call's arguments blanked: {@code x.containsExactly("a");} → {@code x.containsExactly(…);}.
-     * {@code null} unless the line ends with a method call ({@code .name(...)}, optional {@code ;}). String and char
-     * literals are skipped when matching parentheses.
+     * The line with the final matcher call's arguments blanked: {@code assertThat(x).containsExactly("a");} →
+     * {@code assertThat(x).containsExactly(…)}. {@code null} (never paired) unless the line is an AssertJ chain that
+     * starts with {@code assertThat(}/{@code assertThatThrownBy(}, so the subject is part of the shape, and ends in a
+     * matcher that isn't itself {@code assert*}/{@code verify}/{@code expect*}: in {@code golden.assertJson(expected,
+     * actual)} or {@code assertTrue(x)} the checked value is an argument, and blanking it would allow a tautology.
+     * String and char literals are skipped when matching parentheses.
      */
     static String matcherShape(String line) {
         String s = line.strip();
+        if (!ASSERTJ_CHAIN.matcher(s).lookingAt()) return null;
         if (s.endsWith(";")) s = s.substring(0, s.length() - 1).stripTrailing();
         if (!s.endsWith(")")) return null;
         int close = s.length() - 1, open = -1;
@@ -245,7 +250,27 @@ public class FloorGuard {
         int name = open;
         while (name > 0 && Character.isJavaIdentifierPart(s.charAt(name - 1))) name--;
         if (name == open || name == 0 || s.charAt(name - 1) != '.') return null;
+        if (ASSERTING_CALL.matcher(s.substring(name, open)).matches()) return null;
         return s.substring(0, open) + "(…)";
+    }
+
+    private static final Pattern ASSERTJ_CHAIN = Pattern.compile("(Assertions\\.)?assertThat(ThrownBy)?\\(");
+    private static final Pattern ASSERTING_CALL = Pattern.compile("assert\\w*|verify|expect\\w*");
+
+    /** The exemption must stay narrow: a broken {@link #matcherShape} stops the guard instead of passing silently. */
+    private static void selfCheck() {
+        String[][] same = {
+            {"assertThat(x).containsExactly(\"a\");", "assertThat(x).containsExactly(\"a\", \"b\");"}};
+        String[][] different = {
+            {"assertThat(x).containsExactly(\"a\");", "assertThat(y).containsExactly(\"a\");"},
+            {"assertThat(x).containsExactly(\"a\");", "assertThat(x).isNotEmpty();"}};
+        String[] neverPaired = {
+            "golden.assertJson(\"found/response.json\", mapper.toJson(r));",
+            "Assertions.assertTrue(x);", "assertTrue(x);",
+            "verify(client).send(eq(\"P1\"));"};
+        for (String[] p : same) if (matcherShape(p[0]) == null || !matcherShape(p[0]).equals(matcherShape(p[1]))) bail("self-check: " + p[1]);
+        for (String[] p : different) if (matcherShape(p[0]).equals(matcherShape(p[1]))) bail("self-check: " + p[1]);
+        for (String line : neverPaired) if (matcherShape(line) != null) bail("self-check: " + line);
     }
 
     private static String pathOf(String s) {
