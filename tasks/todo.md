@@ -240,15 +240,36 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Description:** Promote the T2/T3 spike code into `SoapInvoker`. It is a shared `Dispatch<Source>` per operation in PAYLOAD mode, with the UsernameToken from `bridge.ws-security.*`, the per-operation SOAPAction, the `X-Correlation-ID` header, connect/receive timeouts and the conduit from ADR-0009. Outbound and inbound payloads are validated against the connector XSD via `SecureXml`.
 
 **Acceptance criteria:**
-- [ ] `SyntheticPersonSoapContractIT` (WireMock, synthetic WSDL): the outbound payload is XSD-valid and carries the UsernameToken, SOAPAction and correlation header; the response payload is XSD-validated and returned as a `Source` (≥ 1 case, C4)
-- [ ] An XSD-invalid upstream response raises a typed `UpstreamInvalidResponse` (it will map to 502), and the exception message holds no payload text
-- [ ] Credentials come only from config; a test asserts the password never appears in the exception text or `toString()`
-- [ ] `SecureXml.applyStaxLimits` is applied to the invoker's bus, and a WireMock response nested 65 deep is rejected (→ 502), proving CXF honours the limits, not just that they are set (T5 finding)
-- [ ] Overall deadline (ADR-0009): a WireMock upstream trickling its body under `receiveMs` per chunk but past `connectMs + receiveMs` in total fails with a typed `UpstreamTimeout` (→ 504) within the deadline + 1 s, and cancelling releases the connection (WireMock sees exactly one request; a follow-up call succeeds)
-- [ ] CXF's `PhaseInterceptorChain` fault logging can't leak payloads (T2 finding): its logger is turned off in `application.yaml` (or faults are logged without the message), and a test sends a schema-invalid outbound payload with a canary value and asserts the canary is absent from all captured log output
+- [x] `SyntheticPersonSoapContractIT` (WireMock, synthetic WSDL): the outbound payload is XSD-valid and carries the UsernameToken, SOAPAction and correlation header; the response payload is XSD-validated and returned as a `Source` (≥ 1 case, C4)
+- [x] An XSD-invalid upstream response raises a typed `UpstreamInvalidResponse` (it will map to 502), and the exception message holds no payload text
+- [x] Credentials come only from config; a test asserts the password never appears in the exception text or `toString()`
+- [x] `SecureXml.applyStaxLimits` is applied to the invoker's bus, and a WireMock response nested 65 deep is rejected (→ 502), proving CXF honours the limits, not just that they are set (T5 finding)
+- [x] Overall deadline (ADR-0009): a WireMock upstream trickling its body under `receiveMs` per chunk but past `connectMs + receiveMs` in total fails with a typed `UpstreamTimeout` (→ 504) within the deadline + 1 s, and cancelling releases the connection (WireMock sees exactly one request; a follow-up call succeeds)
+- [x] CXF's `PhaseInterceptorChain` fault logging can't leak payloads (T2 finding): its logger is turned off in `application.yaml` (or faults are logged without the message), and a test sends a schema-invalid outbound payload with a canary value and asserts the canary is absent from all captured log output
+
+**Findings:**
+- `SyntheticPersonSoapContractIT` has 9 cases:
+  - found (UsernameToken, Timestamp, SOAPAction, correlation header, sent payload re-validated);
+  - 8 concurrent calls, each with its own correlation id;
+  - schema-invalid response;
+  - response 66 levels deep;
+  - SOAP Fault;
+  - late headers (receive timeout);
+  - trickling body (overall deadline);
+  - connection refused, with password checks;
+  - invalid outbound payload, with log capture.
+- **Mutation-checked**, each caught by its own case: no StAX limits on the bus, no overall deadline, no thread-local request context, no response validation, and CXF's outbound validation instead of ours. The last one puts the canary in the logs, which reproduces the T2 leak.
+- **Overall deadline works as planned:** `invokeAsync` plus `Future.get(connectMs + receiveMs)` plus `cancel(true)`. The trickling call fails within 2.5 s, WireMock sees exactly one request, and the next call on the same invoker succeeds.
+- **CXF reports its own response-parsing failures as `SOAPFaultException`,** the same type as a real upstream Fault. The StAX depth limit shows up this way. The invoker checks the cause chain for `XMLStreamException` first: that's `InvalidResponse(UNSAFE_OR_MALFORMED)`, and anything else is `Fault(detailElement)`.
+- **Validation moved from CXF to `SecureXml`, both ways** (ADR-0002 amendment): bundle-only XSD resolution, no payload text in errors, and the leaking CXF path is never reached. An invalid outbound payload is a connector bug, so it raises `MappingException` (→ 500 `mapping-error`), not an upstream error.
+- `UpstreamException` is sealed: `Timeout` (504), `Unavailable` (502), `InvalidResponse(reason)` (502), and `Fault(detailElement)` (mapped or 502). None has a cause or quotes upstream text.
+- Credentials: `WsSecurityCredentials` (`@ConfigurationProperties("bridge.ws-security")`); `toString()` masks the password.
+- `application.yaml` turns `org.apache.cxf.phase.PhaseInterceptorChain` off. These plain JUnit tests don't load it, and even with CXF logging on, no canary appeared in the full console output. T12's `LogCanaryIT` checks it in a Spring context.
+- **Deferred:** the WireMock mapping file `wiremock/mappings/get-person-found.json` (listed under Files) is only needed by `compose.yaml` and the smoke test. The IT stubs from the golden files instead, so there's a single source of truth.
+- The verification command needs `-Dfailsafe.failIfNoSpecifiedTests=false` and `-Dsurefire.failIfNoSpecifiedTests=false` with `-am`.
 
 **Verification:**
-- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test=SyntheticPersonSoapContractIT`
+- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test=SyntheticPersonSoapContractIT -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false`
 
 **Dependencies:** T2, T3, T8 · **Scope:** M
 **Files:** `bridge-runtime/.../soap/{SoapInvoker.java,SoapClientConfig.java,UpstreamException.java}`, `connectors/synthetic-person/src/test/java/.../SyntheticPersonSoapContractIT.java`, `src/test/resources/wiremock/mappings/get-person-found.json`

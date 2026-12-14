@@ -2,6 +2,7 @@ package com.teknuro.bridge.connector;
 
 import com.teknuro.bridge.mapping.XsltMapper;
 import java.net.URI;
+import java.net.URL;
 import java.util.Map;
 import javax.xml.validation.Schema;
 import net.sf.saxon.s9api.Processor;
@@ -11,4 +12,4 @@ import net.sf.saxon.s9api.Processor;
  * against the allowlist; only the SOAP invoker reads it, the HTTP side never does (SPEC §7.3).
  */
 public record ConnectorBundle(
-        ConnectorManifest manifest, Processor processor, Schema schema, Map<String, XsltMapper> mappers, URI endpoint) {}
+        ConnectorManifest manifest, URL root, Processor processor, Schema schema, Map<String, XsltMapper> mappers, URI endpoint) {}

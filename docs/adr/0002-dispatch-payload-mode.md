@@ -31,6 +31,15 @@ Configuration, all proven in T2:
 - Validation failures arrive as `jakarta.xml.ws.WebServiceException` subtypes whose messages can hold payload text. `SoapInvoker` maps on exception type only and never copies a message (SPEC §12).
 - Each connector supplies document/literal operations with a single body part. RPC/encoded, multi-part messages and MTOM are out of scope (SPEC §14).
 
+## Amendment (T9, 2026-12-14): validation moved from CXF to `SecureXml`
+
+`SoapInvoker` does **not** set `schema-validation-enabled`. It validates the outbound payload before sending, and the inbound payload after receiving, with `SecureXml.validate` against the bundle's XSD (`soap.xsd`). Three reasons:
+- the XSD resolves only inside the bundle (ADR-0006);
+- validation errors never quote payload values;
+- the CXF fault path that logged the payload value (above) is never reached.
+
+`SyntheticPersonSoapContractIT` proves it. Switching back to CXF's outbound validation puts the canary in the captured logs, and that test fails. The response is requested as a DOM (`source-preferred-format=dom`) and copied into its own Document for the response XSLT. CXF parses it with the SPEC §7.1 StAX limits set on the invoker's private bus.
+
 ## Sources
 
 - CXF JAX-WS Dispatch API: https://cxf.apache.org/docs/jax-ws-dispatch-api.html

@@ -121,6 +121,18 @@ public final class SecureXml {
         }
     }
 
+    /** Copies a DOM node (e.g. CXF's SOAP body payload) into its own Document, so it becomes the root. */
+    public static Document toDocument(Node node) {
+        if (node instanceof Document d) return d;
+        try {
+            Document doc = documentBuilderFactory().newDocumentBuilder().newDocument();
+            doc.appendChild(doc.importNode(node, true));
+            return doc;
+        } catch (ParserConfigurationException e) {
+            throw new XmlRejectedException("XML could not be copied");
+        }
+    }
+
     /** A Saxon Processor with all five lockdown settings (ADR-0003). Share one per bundle: compile and wrap. */
     public static Processor newProcessor() {
         Processor p = new Processor(false);

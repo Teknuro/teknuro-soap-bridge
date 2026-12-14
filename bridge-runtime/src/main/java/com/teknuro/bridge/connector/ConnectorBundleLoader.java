@@ -88,7 +88,7 @@ public final class ConnectorBundleLoader {
 
         URI endpoint = EndpointAllowlist.resolve(
                 required(soap.endpointRef(), "soap.endpointRef"), urls(props), props.outbound().allowedEndpoints(), activeProfiles);
-        return new ConnectorBundle(m, processor, schema, Map.copyOf(mappers), endpoint);
+        return new ConnectorBundle(m, root, processor, schema, Map.copyOf(mappers), endpoint);
     }
 
     private static ConnectorManifest readManifest(URL root) {

@@ -1,0 +1,5 @@
+logging:
+  level:
+    # CXF logs every client fault at WARN with the full exception text, which can quote payload values
+    # (T2 finding, SPEC §6). The bridge maps faults itself and logs only their type.
+    org.apache.cxf.phase.PhaseInterceptorChain: "OFF"
