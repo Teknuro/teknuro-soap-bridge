@@ -106,9 +106,27 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Description:** Prove the mapping approach and the lockdown from SPEC §7.1 on Saxon-HE.
 
 **Acceptance criteria:**
-- [ ] A stylesheet loaded from the classpath turns a JSON string parameter into a namespaced XML element via `json-to-xml()`, and back to JSON via `xml-to-json()`, with the expected output
-- [ ] With the lockdown config (`ALLOW_EXTERNAL_FUNCTIONS=false`, `xsl:evaluate` disabled, a ResourceResolver that refuses everything outside the bundle), stylesheets calling `doc('file:///etc/passwd')`, `doc('http://127.0.0.1:<canary>/')`, `unparsed-text(...)` or `xsl:evaluate` fail, and a local canary HTTP server sees 0 requests
-- [ ] Input passed as a pre-parsed DOM/Source from a hardened parser works. Saxon does not re-parse the input.
+- [x] A stylesheet loaded from the classpath turns a JSON string parameter into a namespaced XML element via `json-to-xml()`, and back to JSON via `xml-to-json()`, with the expected output (quotes escaped correctly)
+- [x] With the lockdown config, stylesheets calling `doc()` (file and http), `unparsed-text()` (file and http), `collection()`, `xsl:evaluate` or `xsl:import` from a URL fail, and the canary HTTP server sees 0 requests. Extra cases beyond the plan: `xsl:result-document` writes no file, and `environment-variable()` / `available-environment-variables()` return nothing.
+- [x] Input passed as a pre-parsed DOM (hardened `DocumentBuilder`) and wrapped via `processor.newDocumentBuilder().wrap(...)` works. Saxon does not re-parse the input.
+
+**Findings (for ADR-0003 at Checkpoint A):**
+- `json-to-xml()`, `xml-to-json()`, XSLT 3.0 maps and the JSON output all work on **Saxon-HE 13.1** (confirms what the feature matrix didn't name). No PE/EE needed.
+- **Lockdown recipe**, mutation-checked one setting at a time and then in pairs:
+
+  | Setting | What only it stops (when removed) |
+  |---|---|
+  | `Feature.ALLOW_EXTERNAL_FUNCTIONS=false` | `xsl:result-document` writing a file; also hides environment variables |
+  | `Feature.DISABLE_XSL_EVALUATE=true` | `xsl:evaluate` |
+  | `Feature.ALLOWED_PROTOCOLS=""` | `doc`, `unparsed-text`, `collection`, `xsl:import` from file/http, together with the resolver below (each alone is enough) |
+  | `config.setResourceResolver(deny-all)` | as above: the second, independent layer |
+  | `Feature.ENVIRONMENT_VARIABLE_RESOLVER` (empty) | `environment-variable()`, together with the first setting (each alone is enough) |
+
+  Keep all five: two pairs of independent layers, plus `DISABLE_XSL_EVALUATE`.
+- **Saxon 13.1 API:** the environment resolver is set via `Feature.ENVIRONMENT_VARIABLE_RESOLVER`; there is no `Configuration` setter.
+- **One `Processor` per bundle:** nodes wrapped by one Processor can't be used by a stylesheet compiled by another ("wrong Configuration"). T7's `XsltMapper` and `SecureXml` must share a single locked-down Processor.
+- **Compile from our own stream:** pass `new StreamSource(inputStream, baseUri)`. Given only a `systemId`, Saxon would fetch the stylesheet itself, through the resolver we just locked.
+- **Two of my own tests were weak at first:** `doc('/etc/hosts')` and `collection('/etc/')` "passed" even with no lockdown, because the target isn't XML. Both now use well-formed XML in a temp dir and fail without the lockdown.
 
 **Verification:**
 - [ ] `./mvnw -B -ntp -pl bridge-runtime verify -Dit.test=SaxonSpikeIT` (or `-Dtest=SaxonSpikeTest` if no Spring context is needed)
@@ -131,6 +149,7 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 
 **Acceptance criteria:**
 - [ ] `SecureXml` exposes the hardened DOM/StAX parsing, a `SchemaFactory` limited to bundle resources, and the locked-down Saxon `Processor` (lockdown from T4). No XML factory is created elsewhere in `src/main` (FloorGuard C9 clean).
+- [ ] The Processor applies all five T4 lockdown settings, and the T4 attack cases (doc/unparsed-text/collection/import from file and http, result-document, xsl:evaluate, environment variables) move from `SaxonSpikeTest` into `XmlSecurityTest` against `SecureXml`'s Processor
 - [ ] `XmlSecurityTest`: XXE file, XXE http, parameter-entity XXE, billion laughs, quadratic blowup, DOCTYPE, depth > 64, oversized (> 5 MiB), XInclude are each rejected in < 2 s with no file read and 0 requests to a canary server (≥ 9 cases)
 - [ ] CXF StAX limits from SPEC §7.1 are set as bus properties (asserted in a unit test)
 

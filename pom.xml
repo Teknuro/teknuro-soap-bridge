@@ -28,6 +28,8 @@
         <cxf.version>4.2.5</cxf.version>
         <!-- Mock SOAP service for tests (SPEC §3). Standalone = shaded, so Boot's Jetty management can't clash. -->
         <wiremock.version>3.13.2</wiremock.version>
+        <!-- XSLT 3.0 mappings (SPEC §3, ADR-0003). HE edition, MPL 2.0. -->
+        <saxon.version>13.1</saxon.version>
     </properties>
 
     <dependencyManagement>
@@ -38,6 +40,11 @@
                 <version>${cxf.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>net.sf.saxon</groupId>
+                <artifactId>Saxon-HE</artifactId>
+                <version>${saxon.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.wiremock</groupId>

@@ -50,7 +50,7 @@ T0 prerequisites (JDK 25, first commit, C4 phase-in decision)
 - [x] T1: Maven scaffold + Spike 1, CXF 4.2.5 on Boot 4.2
 - [x] T2: Spike 2, Dispatch<Source> + WSS4J UsernameToken + schema validation
 - [x] T3: Spike 3, java.net.http ReceiveTimeout and failure exception types
-- [ ] T4: Spike 4, Saxon-HE json-to-xml/xml-to-json and lockdown
+- [x] T4: Spike 4, Saxon-HE json-to-xml/xml-to-json and lockdown
 
 ### Checkpoint A: Go/no-go on the stack
 
@@ -89,7 +89,7 @@ Fault mapping (A5) · upstream timeout/refused/reset/empty (A6) · input limits 
 | ~~WS-Security needs an extra SAAJ implementation dependency~~ Closed by T1: `saaj-impl` 3.0.6 is transitive | — | T2 finds out. A new dependency is an "ask first" item, so T2 stops and asks. |
 | ~~`java.net.http` conduit ignores ReceiveTimeout mid-body~~ Closed by T3: a stall after headers times out on both conduits | — | T3 tests a delayed body, not only a delayed header. Fallback is `force.urlconnection.http.conduit=true`. |
 | CXF `PhaseInterceptorChain` logs fault text containing payload values (T2) | High | T9 acceptance: logger off plus a canary test |
-| Saxon lockdown can't block `doc()` / `unparsed-text()` | High | T4. Fallback: reject the stylesheet at load time if it uses those functions (static check), plus a resolver. |
+| ~~Saxon lockdown can't block `doc()` / `unparsed-text()`~~ Closed by T4: five settings, two independent layers | — | T4. Fallback: reject the stylesheet at load time if it uses those functions (static check), plus a resolver. |
 | **C4 minimums fail every `check.sh task` until the MVP is complete** | High (gate gets ignored) | Decide in T0. See Open Questions. |
 | OpenAPI validator library unknown for OpenAPI 3.1 + Jackson 3 | Med | Decide before T11 (SPEC §15 #5). T10 can run before it. |
 | ~~`Dispatch` request context shared across concurrent requests~~ Closed by T2 (switch thread-local on last) | — | T2 includes a two-thread test with `thread.local.request.context=true`. |
