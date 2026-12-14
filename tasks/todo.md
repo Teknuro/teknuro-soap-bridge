@@ -451,9 +451,25 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Files:** `SyntheticPersonLogCanaryIT.java`
 
 ### Checkpoint D: Error paths complete
-- [ ] `scripts/check.sh task` green. `FaultMappingIT`, `UpstreamFailureIT` and `LogCanaryIT` are at their MVP minimums (still `Current phase: slice`).
-- [ ] Every error status in SPEC §5.3 that exists so far has a contract-tested problem body
+- [x] `scripts/check.sh task` green. `FaultMappingIT`, `UpstreamFailureIT` and `LogCanaryIT` are at their MVP minimums (still `Current phase: slice`). *2026-12-14: passed, 125 tests; FaultMappingIT 3/2, UpstreamFailureIT 6/4, LogCanaryIT 5/5.*
+- [ ] Every error status in SPEC §5.3 that exists so far has a contract-tested problem body. *Open: the two 500 types have no HTTP-level test (map below).*
 - [ ] Human review
+
+**SPEC §5.3 → contract test** (each body validated against the published `Problem` schema unless marked):
+
+| Status / type | Test (`connectors/synthetic-person/src/test/java/.../syntheticperson/`) |
+|---|---|
+| 400 `invalid-request` | `SyntheticPersonRestContractIT.invalidPersonIdIsA400ProblemThatNamesTheFieldNotTheValueAndSendsNothing` |
+| 404 `not-found` | `SyntheticPersonRestContractIT.unknownRouteIsA404ProblemThatDoesNotEchoThePath` |
+| 405 `method-not-allowed` | `SyntheticPersonRestContractIT.wrongMethodIsA405ProblemWithAllowHeader` |
+| Mapped fault → 404 `person-not-found` | `SyntheticPersonFaultMappingIT.mappedPersonNotFoundFaultIsTheConfigured404` (+ golden `not-found/response.json`) |
+| 502 `upstream-fault` | `SyntheticPersonFaultMappingIT.faultWithAnUnlistedDetailElementIsA502UpstreamFault`, `faultWithoutDetailIsA502UpstreamFault` |
+| 502 `upstream-invalid-response` | `SyntheticPersonRestContractIT.upstreamFailureIsA502ProblemMatchingThePublishedSchema` |
+| 502 `upstream-unavailable` | `SyntheticPersonUpstreamFailureIT` reset, empty response, closed port; redirect → 502 (`redirectIsNotFollowed`, type not pinned) |
+| 504 `upstream-timeout` | `SyntheticPersonUpstreamFailureIT` late headers, trickling body |
+| 500 `mapping-error` | **gap**: only invoker-level (`SyntheticPersonSoapContractIT.schemaInvalidOutboundPayloadIsRefusedBeforeSendingAndNeverReachesTheLogs` throws `MappingException`); no HTTP problem body tested |
+| 500 `internal-error` | **gap**: no test |
+| 413 / 415 | not built yet (T17) |
 
 ## Phase 5: Inputs and transport (MVP)
 

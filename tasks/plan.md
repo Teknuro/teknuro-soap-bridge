@@ -107,7 +107,7 @@ Slice (T0–T12) ── done
 - [x] T15: Upstream failures end-to-end: timeout, refused, reset, empty, redirect (A6, A9) *(added: C4 `UpstreamFailureIT` MVP minimum 4)*
 - [x] T16: Log canary on the fault, timeout, invalid-request and invalid-response paths (A11)
 
-#### Checkpoint D: Error paths complete
+#### Checkpoint D: Error paths complete (gate green; 500 problem bodies untested, awaiting review)
 
 #### Phase 5: Inputs and transport
 - [ ] T17: Request bodies: size 413, `Content-Type` 415, JSON depth/strings, unknown properties (A8)
