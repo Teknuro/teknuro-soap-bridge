@@ -103,9 +103,33 @@ class RequestBodyIT {
 
     @Test
     void nestingDeeperThan32Is400() throws Exception {
-        String deep = "[".repeat(33) + "]".repeat(33);
+        String deep = "[".repeat(32) + "]".repeat(32); // root object + 32 arrays = depth 33, one past the limit
 
         assertProblem(send("application/json", "{\"name\":\"w\",\"nested\":" + deep + "}"), 400, "invalid-request");
+        assertThat(rule(send("application/json", "{\"name\":\"w\",\"nested\":" + deep + "}"))).isEqualTo("limits");
+    }
+
+    @Test
+    void nestingOfExactly32IsAccepted() throws Exception {
+        String deep = "[".repeat(31) + "]".repeat(31); // root object + 31 arrays = depth 32, the limit
+
+        assertThat(send("application/json", "{\"name\":\"w\",\"nested\":" + deep + "}").statusCode()).isEqualTo(200);
+    }
+
+    // The long strings go in `nested` (schema: any) so the SOAP request stays small: these test the parser limit only.
+    @Test
+    void stringOfExactly64KiBIsAccepted() throws Exception {
+        String body = "{\"name\":\"w\",\"nested\":\"" + "c".repeat(64 * 1024) + "\"}";
+
+        assertThat(send("application/json", body).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void stringOneOver64KiBIs400Limits() throws Exception {
+        HttpResponse<String> response = send("application/json", "{\"name\":\"w\",\"nested\":\"" + "c".repeat(64 * 1024 + 1) + "\"}");
+
+        assertProblem(response, 400, "invalid-request");
+        assertThat(rule(response)).isEqualTo("limits");
     }
 
     @Test
@@ -156,6 +180,10 @@ class RequestBodyIT {
     }
 
     // --- helpers ---
+
+    private String rule(HttpResponse<String> response) {
+        return json.readTree(response.body()).path("errors").get(0).path("rule").asString();
+    }
 
     private URI uri() {
         return URI.create("http://localhost:" + port + "/api/v1/things/search");
