@@ -1,18 +1,56 @@
-# Build output
+# --- Build output and dependencies ---
 target/
+# Maven downloads dependencies to ~/.m2; nothing vendored here.
 
-# Machine-specific JDK location (see CLAUDE.md)
+# --- Local configuration ---
+# Machine-specific JDK path read by scripts/check.sh (see CLAUDE.md)
 .java-home
+# Environment files hold real values; only the placeholder template is tracked
+.env
+.env.*
+!.env.example
+# Local compose overrides
+compose.override.yaml
+compose.override.yml
 
-# Secrets and key material never belong in Git (SPEC §7.6)
+# --- Secrets and key material (SPEC §7.6) ---
 *.jks
 *.p12
+*.pfx
 *.pem
 *.key
-.env*
+*.keystore
+*.truststore
+*.crt
+*.csr
+secrets/
+credentials*.json
 
-# IDE
+# --- Real pilot inputs: never committed if confidential (SPEC §4.4, §13) ---
+examples/pilot/
+
+# --- Logs and runtime leftovers ---
+*.log
+logs/
+hs_err_pid*.log
+replay_pid*.log
+
+# --- IDE and editor files ---
 .idea/
 *.iml
+*.ipr
+*.iws
 .vscode/
+.project
+.classpath
+.settings/
+.factorypath
+*.swp
+*~
+
+# --- OS files ---
 .DS_Store
+Thumbs.db
+
+# --- Local AI-agent state (instructions live in the tracked CLAUDE.md) ---
+.claude/
