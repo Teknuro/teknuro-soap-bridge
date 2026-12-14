@@ -524,14 +524,14 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Description:** Add `bridge.tls.truststore.{path,password,type}` and the optional `bridge.tls.keystore.{path,password,type}`, with passwords from environment variables or mounted files (SPEC §7.4). They are applied to the CXF conduit's `TLSClientParameters`. TLS 1.2+, hostname verification on with **no** disable switch. Test certificates are generated at test time with `keytool` in a temp dir (SPEC §15 #8 proposal) and never committed.
 
 **Acceptance criteria:**
-- [ ] `SyntheticPersonTlsIT` against WireMock HTTPS:
+- [x] `SyntheticPersonTlsIT` against WireMock HTTPS:
   - trusted server cert → 200;
   - untrusted server cert → 502 `upstream-unavailable`;
   - cert for the wrong hostname → 502;
   - mTLS-required mock: with a client keystore → 200, without → 502.
-- [ ] Passwords never appear in logs, `toString()` or problem bodies (canary on the keystore password)
-- [ ] Startup fails with a clear message (no path or password in it) if a configured store can't be opened
-- [ ] `.gitignore` still covers `*.jks`/`*.p12`/`*.pem`/`*.key`. gitleaks is clean.
+- [x] Passwords never appear in logs, `toString()` or problem bodies (canary on the keystore password)
+- [x] Startup fails with a clear message (no path or password in it) if a configured store can't be opened
+- [x] `.gitignore` still covers `*.jks`/`*.p12`/`*.pem`/`*.key`. gitleaks is clean.
 
 **Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=SyntheticPersonTlsIT`
 **Dependencies:** none (parallel with T17) · **Scope:** M

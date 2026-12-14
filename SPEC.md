@@ -337,6 +337,7 @@ Every XML parse goes through **one** factory, `SecureXml`: CXF StAX, XSD validat
 
 - TLS 1.2+ with JDK default cipher suites. The truststore comes from config. Hostname verification stays **on**, with no disable switch.
 - mTLS: an optional client keystore from config (path plus password via environment variable or mounted secret file).
+- Settings: `bridge.tls.truststore.{path,password,type}` and `bridge.tls.keystore.{path,password,type}` (type defaults to PKCS12). With neither set, the JDK default trust store is used and no client certificate is sent. A store that can't be opened stops startup with a message naming the setting, never the path or password (T19, `SyntheticPersonTlsIT`).
 
 ### 7.5 WS-Security
 
@@ -577,7 +578,7 @@ static BridgeError fromTransportFailure(WebServiceException failure) {
 5. **Resolved 2026-12-14: networknt `json-schema-validator` 3.0.9 (ADR-0004).** ~~OpenAPI runtime validator library~~ (new dependency): `com.atlassian.oai:swagger-request-validator-core` vs `com.networknt:json-schema-validator` on schemas extracted from the OpenAPI file. *Proposed: decide in ADR-0004 after checking which supports OpenAPI 3.1 and Jackson 3.*
 6. **Limits.** Request body 256 KiB, JSON depth 32, XML depth 64, upstream response 5 MiB, timeouts 2 s connect / 10 s receive. Acceptable?
 7. **Trace propagation.** Send W3C `traceparent` to the upstream SOAP service, or only `X-Correlation-ID`? *Proposed: both, configurable.*
-8. **Test certificates for TLS and mTLS tests.** Generate at test time with `keytool` (no new dependency, nothing committed)? *Proposed: yes.*
+8. **Resolved 2026-12-14: yes (T19).** ~~Test certificates for TLS and mTLS tests.~~ Generated at test time with `keytool` by the testkit's `TestCertificates`, in a temp directory; nothing committed, no new dependency.
 9. **Base image and registry.** `eclipse-temurin:25-jre` or distroless Java 25? Where are images pushed?
 10. **CI platform.** GitHub Actions, or something else?
 11. **Second operation.** Should the synthetic connector get a second operation (for example `FindPersons`) to prove multi-operation routing, or stay at one until the pilot?

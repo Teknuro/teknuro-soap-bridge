@@ -113,7 +113,7 @@ Slice (T0–T12) ── done
 #### Phase 5: Inputs and transport
 - [x] T17: Request bodies: size 413, `Content-Type` 415, JSON depth/strings, unknown properties (A8)
 - [x] T18: Second synthetic operation with a body, zero `bridge-runtime` diff (A15)
-- [ ] T19: TLS and mTLS to the upstream (A10)
+- [x] T19: TLS and mTLS to the upstream (A10)
 
 #### Checkpoint E: Inputs and transport hardened
 

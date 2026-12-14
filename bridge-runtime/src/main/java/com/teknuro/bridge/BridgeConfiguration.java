@@ -8,6 +8,7 @@ import com.teknuro.bridge.http.HttpLimits;
 import com.teknuro.bridge.http.OperationRouter;
 import com.teknuro.bridge.observability.RequestLogFilter;
 import com.teknuro.bridge.soap.SoapInvoker;
+import com.teknuro.bridge.soap.TlsProperties;
 import com.teknuro.bridge.soap.WsSecurityCredentials;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -21,7 +22,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 
 /** Loads the one connector bundle at startup (fail-fast, SPEC §5.1) and wires the pipeline and its routes. */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({BridgeProperties.class, WsSecurityCredentials.class, HttpLimits.class})
+@EnableConfigurationProperties({BridgeProperties.class, WsSecurityCredentials.class, HttpLimits.class, TlsProperties.class})
 public class BridgeConfiguration {
 
     @Bean
@@ -31,8 +32,8 @@ public class BridgeConfiguration {
     }
 
     @Bean(destroyMethod = "close")
-    SoapInvoker soapInvoker(ConnectorBundle bundle, WsSecurityCredentials credentials) {
-        return new SoapInvoker(bundle, credentials);
+    SoapInvoker soapInvoker(ConnectorBundle bundle, WsSecurityCredentials credentials, TlsProperties tls) {
+        return new SoapInvoker(bundle, credentials, tls);
     }
 
     @Bean

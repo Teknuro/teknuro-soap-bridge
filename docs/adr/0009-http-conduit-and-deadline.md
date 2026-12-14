@@ -15,6 +15,7 @@ CXF 4.x defaults to `HttpClientHTTPConduit` (`java.net.http`). CXF's documentati
 
 ## Consequences
 
+- **TLS on this conduit (T19):** `TLSClientParameters.secureSocketProtocol` is passed on as the *only* allowed `SSLParameters` protocol, and `"TLS"` is refused (`Unsupported protocol: TLS`, surfacing as 502). The bridge leaves it unset, so the JDK default applies: TLS 1.3 and 1.2, with 1.0/1.1 disabled. Hostname verification is the JDK's endpoint identification; `disableCNCheck` is never set (mutation-checked in `SyntheticPersonTlsIT`).
 - **The reported gap does not reproduce** on CXF 4.2.5 with JDK 25.0.5.1. Late headers and a stall after headers both fail in 1.0 s with ReceiveTimeout 1 s (URLConnection: 1.3 s).
 - **ReceiveTimeout is a read-inactivity timeout,** on both conduits. A body trickling in chunks under 1 s apart ran 2.5 s with ReceiveTimeout 1 s and succeeded. Decision 3 closes that gap; without it, SPEC A6 only holds for a silent upstream.
 - Exception types (T3), identical on both conduits at the first cause:

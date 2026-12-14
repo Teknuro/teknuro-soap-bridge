@@ -34,6 +34,7 @@ import javax.xml.transform.dom.DOMSource;
 import org.apache.cxf.Bus;
 import org.apache.cxf.BusFactory;
 import org.apache.cxf.jaxws.DispatchImpl;
+import org.apache.cxf.configuration.jsse.TLSClientParameters;
 import org.apache.cxf.transport.http.HTTPConduit;
 import org.apache.cxf.transports.http.configuration.HTTPClientPolicy;
 import org.apache.cxf.ws.security.wss4j.WSS4JOutInterceptor;
@@ -56,9 +57,16 @@ public final class SoapInvoker implements AutoCloseable {
     private final ConnectorBundle bundle;
     private final Map<String, Dispatch<Source>> dispatches = new LinkedHashMap<>();
     private final Map<String, Long> deadlinesMs = new HashMap<>();
+    private final TLSClientParameters tls;
 
     public SoapInvoker(ConnectorBundle bundle, WsSecurityCredentials credentials) {
+        this(bundle, credentials, null);
+    }
+
+    /** {@code tls} from {@link TlsProperties}; {@code null} uses the JDK's default trust store and no client certificate. */
+    public SoapInvoker(ConnectorBundle bundle, WsSecurityCredentials credentials, TlsProperties tls) {
         this.bundle = bundle;
+        this.tls = TlsConfig.clientParameters(tls);
         this.bus = BusFactory.newInstance().createBus();
         SecureXml.applyStaxLimits(bus);
         ConnectorManifest.Soap soap = bundle.manifest().soap();
@@ -132,7 +140,9 @@ public final class SoapInvoker implements AutoCloseable {
         policy.setConnectionTimeout(op.timeouts().connectMs());
         policy.setReceiveTimeout(op.timeouts().receiveMs());
         policy.setAutoRedirect(false);
-        ((HTTPConduit) client.getConduit()).setClient(policy);
+        HTTPConduit conduit = (HTTPConduit) client.getConduit();
+        conduit.setClient(policy);
+        if (tls != null) conduit.setTlsClientParameters(tls);
 
         if ("usernameToken".equals(bundle.manifest().security().wsSecurity())) {
             client.getOutInterceptors().add(new WSS4JOutInterceptor(usernameToken(credentials)));
