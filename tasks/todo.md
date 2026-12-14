@@ -424,16 +424,16 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Description:** Prove over real HTTP what `SoapContractIT` proves at the invoker: each failure becomes the right problem+json status within the time bound, with exactly one upstream request (no retry). *Added: needed for the C4 `UpstreamFailureIT` MVP minimum of 4.*
 
 **Acceptance criteria:**
-- [ ] `SyntheticPersonUpstreamFailureIT` (C4 ≥ 4):
+- [x] `SyntheticPersonUpstreamFailureIT` (C4 ≥ 4):
   - receive timeout → 504 within `receiveMs + 1 s`;
   - trickling body → 504 within `connectMs + receiveMs + 1 s`;
   - closed port → 502 `upstream-unavailable`;
   - `CONNECTION_RESET_BY_PEER` → 502;
   - `EMPTY_RESPONSE` → 502.
   WireMock sees exactly 1 request for each.
-- [ ] A 302 from the upstream is not followed (WireMock sees 0 requests on the target) → 502 (A9)
-- [ ] All bodies validate against `Problem`, contain no upstream host, URL or port, and the `outcome` values are `timeout`/`unavailable`
-- [ ] Short test timeouts come from a test-only bundle copy, with no production override switch
+- [x] A 302 from the upstream is not followed (WireMock sees 0 requests on the target) → 502 (A9)
+- [x] All bodies validate against `Problem`, contain no upstream host, URL or port, and the `outcome` values are `timeout`/`unavailable`
+- [x] Short test timeouts come from a test-only bundle copy, with no production override switch
 
 **Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=SyntheticPersonUpstreamFailureIT`
 **Dependencies:** T13 · **Scope:** M
