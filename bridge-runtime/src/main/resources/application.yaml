@@ -42,6 +42,9 @@ management:
   # ADR-0010: nothing leaves the process unless configured. OTLP spans/logs need an endpoint
   # (MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT); the OTLP metrics push would default to localhost,
   # so it is off until MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=true and ..._URL are set. Prometheus is pull-only.
+  tracing:
+    baggage:
+      enabled: false   # no client-supplied baggage is carried or forwarded (only traceparent goes upstream)
   otlp:
     metrics:
       export:

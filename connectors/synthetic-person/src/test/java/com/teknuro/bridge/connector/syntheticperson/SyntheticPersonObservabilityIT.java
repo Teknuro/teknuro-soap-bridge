@@ -102,9 +102,10 @@ class SyntheticPersonObservabilityIT {
         @Test
         void requestRecordsAServerSpanWithASoapCallChildAndNoPathValueOrPayload(CapturedOutput output) throws Exception {
             spans.reset();
+            wm.resetRequests();
             assertThat(get(port, "/api/v1/persons/" + PERSON_ID, "obs-corr-1").statusCode()).isEqualTo(200);
 
-            SpanData soap = awaitSpan("soap.call get-person");
+            SpanData soap = awaitSoapSpanOfThisRequest();
             SpanData server = awaitSpan(s -> s.getTraceId().equals(soap.getTraceId()) && s.getSpanId().equals(soap.getParentSpanId()));
             assertThat(server.getKind()).isEqualTo(io.opentelemetry.api.trace.SpanKind.SERVER);
             for (SpanData s : List.of(soap, server)) {
@@ -124,10 +125,27 @@ class SyntheticPersonObservabilityIT {
             wm.resetRequests();
             get(port, "/api/v1/persons/" + PERSON_ID, null);
 
-            SpanData soap = awaitSpan("soap.call get-person");
+            SpanData soap = awaitSoapSpanOfThisRequest();
             String traceparent = wm.getAllServeEvents().getFirst().getRequest().getHeader("traceparent");
             assertThat(traceparent).startsWith("00-" + soap.getTraceId() + "-" + soap.getSpanId() + "-");
             assertThat(Integer.parseInt(traceparent.substring(traceparent.length() - 2), 16) & 1).as("sampled flag").isEqualTo(1);
+        }
+
+        @Test
+        void clientBaggageAndTracestateAreNeverForwardedUpstream() throws Exception {
+            wm.resetRequests();
+            HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
+                            URI.create("http://localhost:" + port + "/api/v1/persons/" + PERSON_ID))
+                    .header("traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01")
+                    .header("tracestate", "vendor=clientCanaryState")
+                    .header("baggage", "userId=clientCanaryBaggage").GET().build(), HttpResponse.BodyHandlers.ofString());
+
+            assertThat(response.statusCode()).isEqualTo(200);
+            var upstream = wm.getAllServeEvents().getFirst().getRequest();
+            assertThat(upstream.getHeader("traceparent")).startsWith("00-0af7651916cd43dd8448eb211c80319c-"); // the caller's trace continues
+            assertThat(upstream.containsHeader("tracestate")).isFalse();
+            assertThat(upstream.containsHeader("baggage")).isFalse();
+            assertThat(upstream.getHeaders().all().toString()).doesNotContain("clientCanary");
         }
 
         @Test
@@ -158,8 +176,13 @@ class SyntheticPersonObservabilityIT {
                     .noneMatch(r -> r.getClass().getName().toLowerCase().contains("otlp"));
         }
 
-        private SpanData awaitSpan(String name) throws InterruptedException {
-            return awaitSpan(s -> s.getName().equals(name));
+        /**
+         * The soap.call span of the request just made, found by the trace id in the traceparent WireMock received
+         * (the batch exporter can deliver an earlier test's span late, so "the first soap.call span" is not enough).
+         */
+        private SpanData awaitSoapSpanOfThisRequest() throws InterruptedException {
+            String traceId = wm.getAllServeEvents().getFirst().getRequest().getHeader("traceparent").split("-")[1];
+            return awaitSpan(s -> s.getName().equals("soap.call get-person") && s.getTraceId().equals(traceId));
         }
 
         private SpanData awaitSpan(java.util.function.Predicate<SpanData> match) throws InterruptedException {

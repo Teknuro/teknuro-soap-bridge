@@ -57,11 +57,14 @@ public class BridgeConfiguration {
         Tracer t = tracer.getIfAvailable();
         Propagator p = propagator.getIfAvailable();
         if (propagateUpstream && t != null && p != null) {
+            // Allowlist: only traceparent (fixed hex format) crosses to the upstream. tracestate and baggage can carry
+            // client-chosen text from the inbound request and are never forwarded.
             traceHeaders = () -> {
                 Map<String, String> headers = new HashMap<>();
                 var context = t.currentTraceContext().context();
                 if (context != null) p.inject(context, headers, Map::put);
-                return headers;
+                String traceparent = headers.get("traceparent");
+                return traceparent == null ? Map.of() : Map.of("traceparent", traceparent);
             };
         }
         return new BridgePipeline(bundle.mappers(), bundle.validator(), invoker,
