@@ -6,6 +6,7 @@ import com.teknuro.bridge.connector.ConnectorBundleLoader;
 import com.teknuro.bridge.http.CorrelationIdFilter;
 import com.teknuro.bridge.http.HttpLimits;
 import com.teknuro.bridge.http.OperationRouter;
+import com.teknuro.bridge.observability.ConnectorInfoContributor;
 import com.teknuro.bridge.observability.RequestLogFilter;
 import com.teknuro.bridge.soap.SoapInvoker;
 import com.teknuro.bridge.soap.TlsProperties;
@@ -47,6 +48,11 @@ public class BridgeConfiguration {
             @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mapping, ConnectorBundle bundle, BridgePipeline pipeline,
             HttpLimits limits) {
         return new OperationRouter(mapping, bundle.manifest(), pipeline, limits);
+    }
+
+    @Bean
+    ConnectorInfoContributor connectorInfoContributor(ConnectorBundle bundle) {
+        return new ConnectorInfoContributor(bundle.manifest());
     }
 
     /** Outermost: every log line of the request, including the summary, carries the correlation id. */

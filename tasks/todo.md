@@ -553,10 +553,10 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Description:** Add `spring-boot-starter-actuator` (listed in SPEC §3) on `management.server.port=8081`. Expose only `health` (with liveness and readiness groups), `info`, and `prometheus` (T21). `info` shows the runtime version, connector id and version, and `synthetic`. Readiness never calls the upstream (SPEC §5.5).
 
 **Acceptance criteria:**
-- [ ] `SyntheticPersonActuatorIT`: liveness and readiness UP on 8081 (a random management port in the test) and not on the API port. `/actuator/info` shows `connector.id`, `connector.version` and `connector.synthetic=true`.
-- [ ] `/actuator/env`, `/configprops`, `/beans` and `/heapdump` return 404 on both ports
-- [ ] An invalid bundle never makes readiness UP. Per Q6: with fail-fast, the context doesn't start and the process exits non-zero (A12 reworded); with degraded mode, readiness is DOWN.
-- [ ] WireMock sees 0 requests from health checks
+- [x] `SyntheticPersonActuatorIT`: liveness and readiness UP on 8081 (a random management port in the test) and not on the API port. `/actuator/info` shows `connector.id`, `connector.version` and `connector.synthetic=true`.
+- [x] `/actuator/env`, `/configprops`, `/beans` and `/heapdump` return 404 on both ports
+- [x] An invalid bundle never makes readiness UP. Per Q6: with fail-fast, the context doesn't start and the process exits non-zero (A12 reworded); with degraded mode, readiness is DOWN.
+- [x] WireMock sees 0 requests from health checks
 
 **Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=SyntheticPersonActuatorIT`
 **Dependencies:** Q6 · **Scope:** S–M

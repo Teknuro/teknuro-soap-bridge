@@ -20,6 +20,12 @@
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
+        <!-- SPEC §3, §5.5: health/readiness/info on the management port only (T20). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
         <!-- SOAP client only: no CXF servlet or Boot starter, we host no SOAP endpoint (SPEC §3). -->
         <dependency>
             <groupId>org.apache.cxf</groupId>

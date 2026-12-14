@@ -439,7 +439,7 @@ Given the synthetic connector and WireMock running locally:
 | A9 | No config path lets a caller change the destination. A non-allowlisted endpoint config fails startup. A redirect from the upstream is not followed. | Allowlist tests |
 | A10 | TLS: an untrusted server cert fails (502). mTLS: the mock requiring a client cert succeeds with a keystore and fails without one. | TLS tests (WireMock HTTPS) |
 | A11 | Canary tests (§9.1-6) pass for success, fault, timeout, invalid-request and invalid-response paths. Password and UsernameToken don't appear in logs. | Log canary tests |
-| A12 | Liveness UP. Readiness DOWN with an invalid bundle and UP with a valid one. Prometheus exposes `bridge.soap.calls`. A span `soap.call get-person` is recorded. | Actuator/observability tests |
+| A12 | Liveness UP. Readiness UP with a valid bundle; an invalid bundle is never ready: startup fails fast, the context doesn't start and the process exits non-zero (Q6, approved 2026-12-14). Prometheus exposes `bridge.soap.calls`. A span `soap.call get-person` is recorded. | Actuator/observability tests |
 | A13 | `docker build` produces an image that starts as non-root and answers readiness. `docker compose up` gives a working local stack against the mock. | Container smoke test |
 | A14 | ADR-0001…0010 exist with sources. `docs/connector-authoring.md` explains the bundle. | Review |
 | A15 | Adding a second operation to the synthetic connector needs **no** change in `bridge-runtime` | Review of the diff |
