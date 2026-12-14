@@ -1,0 +1,283 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Teknuro SOAP Bridge: runtime architecture",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "request-path",
+        "label": "Request path",
+        "focus": [
+          "client",
+          "gateway",
+          "validator",
+          "mapper",
+          "invoker",
+          "soap"
+        ],
+        "note": "One REST call becomes exactly one SOAP call, validated on both sides."
+      },
+      {
+        "id": "connector",
+        "label": "Connector bundle",
+        "focus": [
+          "bundle",
+          "validator",
+          "mapper"
+        ],
+        "note": "The bundle is declarative: OpenAPI, WSDL/XSD, XSLT and a manifest. No Java per connector."
+      },
+      {
+        "id": "hardening",
+        "label": "Hardening",
+        "focus": [
+          "securexml",
+          "invoker",
+          "soap"
+        ],
+        "note": "All XML passes one hardened parser; the upstream call uses WS-Security over (m)TLS."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "REST client",
+      "sublabel": "JSON over HTTP",
+      "pos": [
+        40,
+        300
+      ],
+      "size": [
+        130,
+        64
+      ]
+    },
+    {
+      "id": "gateway",
+      "type": "security",
+      "label": "Ingress / gateway",
+      "sublabel": "your auth",
+      "pos": [
+        230,
+        300
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "validator",
+      "type": "backend",
+      "label": "Request validator",
+      "sublabel": "OpenAPI 3.1",
+      "pos": [
+        430,
+        300
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "mapper",
+      "type": "backend",
+      "label": "XSLT mapper",
+      "sublabel": "Saxon-HE, locked",
+      "pos": [
+        630,
+        300
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "invoker",
+      "type": "backend",
+      "label": "SOAP invoker",
+      "sublabel": "CXF Dispatch",
+      "pos": [
+        830,
+        300
+      ],
+      "size": [
+        140,
+        64
+      ],
+      "tag": "deadline"
+    },
+    {
+      "id": "soap",
+      "type": "external",
+      "label": "SOAP service",
+      "sublabel": "SOAP 1.1 doc/lit",
+      "pos": [
+        1040,
+        300
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "bundle",
+      "type": "database",
+      "label": "Connector bundle",
+      "sublabel": "yaml, wsdl, xsd, xsl",
+      "pos": [
+        530,
+        130
+      ],
+      "size": [
+        160,
+        64
+      ]
+    },
+    {
+      "id": "securexml",
+      "type": "security",
+      "label": "SecureXml",
+      "sublabel": "XSD + attack limits",
+      "pos": [
+        730,
+        470
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "otel",
+      "type": "cloud",
+      "label": "Telemetry",
+      "sublabel": "OTLP, Prometheus",
+      "pos": [
+        430,
+        470
+      ],
+      "size": [
+        140,
+        64
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "bridge-runtime (one connector per process)",
+      "wraps": [
+        "validator",
+        "mapper",
+        "invoker",
+        "bundle",
+        "securexml",
+        "otel"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "client-gw",
+      "from": "client",
+      "to": "gateway",
+      "label": "HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "gw-validator",
+      "from": "gateway",
+      "to": "validator",
+      "variant": "emphasis"
+    },
+    {
+      "id": "validator-mapper",
+      "from": "validator",
+      "to": "mapper",
+      "variant": "emphasis"
+    },
+    {
+      "id": "mapper-invoker",
+      "from": "mapper",
+      "to": "invoker",
+      "label": "payload",
+      "variant": "emphasis"
+    },
+    {
+      "id": "invoker-soap",
+      "from": "invoker",
+      "to": "soap",
+      "label": "WSS4J (m)TLS",
+      "variant": "security"
+    },
+    {
+      "id": "bundle-validator",
+      "from": "bundle",
+      "to": "validator",
+      "label": "openapi.yaml",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "bundle-mapper",
+      "from": "bundle",
+      "to": "mapper",
+      "label": "xslt",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "invoker-securexml",
+      "from": "invoker",
+      "to": "securexml",
+      "label": "parse + XSD",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "validator-otel",
+      "from": "validator",
+      "to": "otel",
+      "label": "logs, spans",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 24
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "In",
+      "items": [
+        "OpenAPI 3.1 validation before any mapping",
+        "RFC 9457 problem+json for every error"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Through",
+      "items": [
+        "XSLT 3.0 both ways, no file or network access",
+        "One SOAP call, no retries, no redirects"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Safe",
+      "items": [
+        "DOCTYPE, XXE and XInclude rejected",
+        "No payloads in logs, endpoint allowlist"
+      ]
+    }
+  ]
+}

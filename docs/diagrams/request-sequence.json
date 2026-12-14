@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Teknuro SOAP Bridge: one request, end to end",
+    "viewBox": [1080, 600],
+    "column_fit": "spread",
+    "quality_profile": "showcase",
+    "views": [
+      { "id": "inbound", "label": "Validate", "focus": ["client", "controller", "validator"], "note": "The request is checked against openapi.yaml before any mapping or SOAP call." },
+      { "id": "outbound", "label": "Map and call", "focus": ["controller", "mapper", "invoker", "soap"], "note": "Request XSLT builds the payload; one SOAP call with WS-Security under a deadline." },
+      { "id": "back", "label": "Response", "focus": ["soap", "invoker", "mapper", "controller", "client"], "note": "The response is parsed safely, XSD-checked and mapped back to JSON." }
+    ]
+  },
+  "participants": [
+    { "id": "client", "type": "external", "label": "REST client", "sublabel": "JSON" },
+    { "id": "controller", "type": "frontend", "label": "BridgeController", "sublabel": "correlation ID" },
+    { "id": "validator", "type": "security", "label": "RequestValidator", "sublabel": "OpenAPI 3.1" },
+    { "id": "mapper", "type": "backend", "label": "XsltMapper", "sublabel": "Saxon-HE" },
+    { "id": "invoker", "type": "backend", "label": "SoapInvoker", "sublabel": "CXF + WSS4J" },
+    { "id": "soap", "type": "external", "label": "SOAP service", "sublabel": "upstream" }
+  ],
+  "segments": [
+    { "from": 150, "to": 255, "label": "Validate" },
+    { "from": 265, "to": 405, "label": "Map and call" },
+    { "from": 415, "to": 530, "label": "Respond" }
+  ],
+  "messages": [
+    { "id": "rest-request", "from": "client", "to": "controller", "y": 165, "label": "GET /persons/{id}", "variant": "emphasis" },
+    { "id": "validate", "from": "controller", "to": "validator", "y": 200, "label": "path, query, body", "variant": "security" },
+    { "id": "valid", "from": "validator", "to": "controller", "y": 235, "label": "no violations", "variant": "return" },
+    { "id": "to-payload", "from": "controller", "to": "mapper", "y": 280, "label": "request XSLT", "variant": "emphasis" },
+    { "id": "invoke", "from": "mapper", "to": "invoker", "y": 315, "label": "payload, XSD-valid", "variant": "emphasis" },
+    { "id": "soap-call", "from": "invoker", "to": "soap", "y": 350, "label": "SOAP + UsernameToken", "variant": "security" },
+    { "id": "soap-reply", "from": "soap", "to": "invoker", "y": 390, "label": "SOAP response", "variant": "return" },
+    { "id": "safe-parse", "from": "invoker", "to": "mapper", "y": 430, "label": "safe parse + XSD", "variant": "return" },
+    { "id": "to-json", "from": "mapper", "to": "controller", "y": 470, "label": "response XSLT: JSON", "variant": "return" },
+    { "id": "rest-response", "from": "controller", "to": "client", "y": 510, "label": "200 JSON", "variant": "return" }
+  ],
+  "activations": [
+    { "participant": "controller", "from": 165, "to": 515, "type": "frontend" },
+    { "participant": "validator", "from": 195, "to": 240, "type": "security" },
+    { "participant": "mapper", "from": 275, "to": 475, "type": "backend" },
+    { "participant": "invoker", "from": 310, "to": 435, "type": "backend" },
+    { "participant": "soap", "from": 345, "to": 395, "type": "external" }
+  ],
+  "cards": [
+    { "dot": "rose", "title": "Fails early", "items": ["Invalid input: 400 before any SOAP call", "Body over 256 KiB: 413, not JSON: 415"] },
+    { "dot": "amber", "title": "Upstream errors", "items": ["Mapped faults use the connector's status", "Timeout 504, unavailable or bad XML 502"] },
+    { "dot": "emerald", "title": "Every response", "items": ["Correlation ID echoed and sent upstream", "One ECS log line, no payloads"] }
+  ]
+}
