@@ -1,0 +1,22 @@
+# TEST FIXTURE for RequestBodyIT. Not a real API.
+openapi: 3.1.0
+info: { title: Test body bundle, version: 0.0.1 }
+paths:
+  /api/v1/things/search:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Search' }
+      responses:
+        '200': { description: ok }
+components:
+  schemas:
+    Search:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 70000 }
+        nested: {}

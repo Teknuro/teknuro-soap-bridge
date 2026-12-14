@@ -28,7 +28,7 @@ Use **`com.networknt:json-schema-validator` 3.0.9** with the OpenAPI 3.1 dialect
 - Path and query parameters are validated (header parameters are skipped: `CorrelationIdFilter` owns `X-Correlation-ID`). A value is checked as a string first; only on a `type` error is it retried as a JSON number or boolean.
 - A violation is `{path: "<in>.<name>", rule: <JSON Schema keyword>}`, built from the parameter name and `Error.getKeyword()`. The library's message text is never used, so no value can reach a response.
 - Format assertions are on. Evaluation is capped per request (10 000 steps, depth 32).
-- **Request bodies are refused at load** ("not supported yet") until the body pipeline exists (size limit, 415, JSON depth: SPEC §7.2). That way a connector with a body can't run unvalidated.
+- **Request bodies (T17):** an operation's `requestBody` must offer `application/json` only (anything else fails at load). Its schema is resolved eagerly at load (`Schema.initializeValidators()`, nested `$ref`s included), so a remote `$ref` fails at startup. A body violation is `{path: "body" + schema-defined property path, rule}`, e.g. `body.filter.tag`/`type`; an unknown property is reported on its parent object (`body`, `additionalProperties`), so its client-chosen name never appears. A missing required body is `body`/`required`. Size (413), media type (415), JSON depth 32 and strings of 64 KiB are enforced before validation by `RequestBodyReader` (SPEC §7.2).
 
 ## Consequences
 
@@ -40,7 +40,7 @@ Use **`com.networknt:json-schema-validator` 3.0.9** with the OpenAPI 3.1 dialect
   - dropping the typed retry fails the integer cases;
   - a problem body missing `title` fails the published-schema check;
   - skipping validation in the pipeline fails the 400 test.
-- Spring's own 404/405 responses still use Boot's default error body, not problem+json (backlog).
+- Spring's own 404/405 responses are problem+json since T13 (ADR-0008).
 - 3.0.9 flags behaviour changes in its release notes (stricter `date-time` with `itu`, enum and `nullable` handling). Version bumps must keep `RequestValidatorTest` and the contract tests green.
 
 ## Sources

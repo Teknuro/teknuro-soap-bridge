@@ -111,7 +111,7 @@ Slice (T0–T12) ── done
 #### Checkpoint D: Error paths complete (gate green, every §5.3 status contract-tested incl. T16b; awaiting review)
 
 #### Phase 5: Inputs and transport
-- [ ] T17: Request bodies: size 413, `Content-Type` 415, JSON depth/strings, unknown properties (A8)
+- [x] T17: Request bodies: size 413, `Content-Type` 415, JSON depth/strings, unknown properties (A8)
 - [ ] T18: Second synthetic operation with a body, zero `bridge-runtime` diff (A15)
 - [ ] T19: TLS and mTLS to the upstream (A10)
 

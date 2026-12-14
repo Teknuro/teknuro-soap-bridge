@@ -5,6 +5,8 @@ public enum BridgeError {
     INVALID_REQUEST(400, "invalid-request", "Request does not match the API contract", "invalid_request"),
     NOT_FOUND(404, "not-found", "No such resource", "invalid_request"),
     METHOD_NOT_ALLOWED(405, "method-not-allowed", "Method not allowed for this resource", "invalid_request"),
+    PAYLOAD_TOO_LARGE(413, "payload-too-large", "Request body is too large", "invalid_request"),
+    UNSUPPORTED_MEDIA_TYPE(415, "unsupported-media-type", "Request body must be application/json", "invalid_request"),
     UPSTREAM_FAULT(502, "upstream-fault", "Upstream SOAP service returned a fault", "fault"),
     UPSTREAM_INVALID_RESPONSE(502, "upstream-invalid-response", "Upstream SOAP service returned an invalid response", "invalid_response"),
     UPSTREAM_UNAVAILABLE(502, "upstream-unavailable", "Upstream SOAP service is unavailable", "unavailable"),

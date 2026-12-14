@@ -13,7 +13,9 @@ Every error is `application/problem+json` (RFC 9457), produced in one place, `Pr
 
 | Situation | Exception | Status | `type` (`urn:teknuro:bridge:error:` + …) | Log `outcome` |
 |---|---|---|---|---|
-| Path or query breaks `openapi.yaml` | `InvalidRequestException` | 400 | `invalid-request` | `invalid_request` |
+| Path, query or body breaks `openapi.yaml`, or the body is not parseable JSON within depth 32 / strings 64 KiB | `InvalidRequestException` | 400 | `invalid-request` | `invalid_request` |
+| Body over `bridge.http.max-body-bytes` (256 KiB) | `BodyRejectedException` | 413 | `payload-too-large` | `invalid_request` |
+| Body not `application/json` | `BodyRejectedException` | 415 | `unsupported-media-type` | `invalid_request` |
 | No route matches | `NoHandlerFoundException` | 404 | `not-found` | `invalid_request` |
 | Route exists, method does not | `HttpRequestMethodNotSupportedException` | 405 (+ `Allow`) | `method-not-allowed` | `invalid_request` |
 | SOAP Fault whose detail element is in the operation's `faults:` | `UpstreamException.Fault` | as configured (4xx/5xx) | as configured | `fault` |
@@ -24,7 +26,7 @@ Every error is `application/problem+json` (RFC 9457), produced in one place, `Pr
 | Our mapping failed or produced XSD-invalid XML | `MappingException` | 500 | `mapping-error` | `error` |
 | Any other runtime exception | — | 500 | `internal-error` | `error` |
 
-The body is exactly `type`, `title` (fixed per type), `status` and `correlationId`. A 400 adds `errors[]` of `{path: "<in>.<name>", rule: <JSON Schema keyword>}`.
+The body is exactly `type`, `title` (fixed per type), `status` and `correlationId`. A 400 adds `errors[]` of `{path: "<in>.<name>", rule: <JSON Schema keyword>}`; for a body the path is `body` plus the schema-defined property path, and an unparseable body is `body`/`syntax`, one over Jackson's `StreamReadConstraints` `body`/`limits`.
 
 Exceptions are built so they can't leak:
 - `UpstreamException`, `MappingException` and `XmlRejectedException` have fixed messages and **no cause** (`super(msg, null, false, false)`). CXF, Saxon and parser messages can quote the document, so nothing upstream is kept.
@@ -34,8 +36,6 @@ Exceptions are built so they can't leak:
 ## Consequences
 
 - Every body produced in `SyntheticPersonRestContractIT` validates against the published `Problem` schema (C6). Removing `title` fails that check (mutation-checked in T11). The 400 body never contains the submitted value, and the 502 body never contains upstream text or `localhost`.
-- **Not yet (backlog):**
-  - 413 `payload-too-large` and 415 `unsupported-media-type` arrive with request bodies;
 - Static resource mappings are off (`spring.web.resources.add-mappings: false`), so an unknown path reaches `NoHandlerFoundException` instead of matching `/**`; the 404/405 log line therefore has no `http.route` (T13).
 - Fault mapping (T14): `FaultMatcher` compares the detail element's exact QName with `faults[].match`; the loader refuses a `match` that isn't `{namespace}LocalName`, a status outside 4xx/5xx, or a `type` outside `[a-z0-9]+(-[a-z0-9]+)*`. A mapped problem keeps the fixed `upstream-fault` title, and nothing from the fault body is exposed (no fault XSLT in the MVP, Q8).
 - A new error situation means a new `BridgeError` constant with its status, type, title and outcome, plus a contract-test case.

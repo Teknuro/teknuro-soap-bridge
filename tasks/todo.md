@@ -480,7 +480,7 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 | 504 `upstream-timeout` | `SyntheticPersonUpstreamFailureIT` late headers, trickling body |
 | 500 `mapping-error` | `SyntheticPersonRestContractIT.WithABrokenRequestMapping.xsdInvalidRequestMappingIsA500MappingErrorProblemAndSendsNothing` (T16b) |
 | 500 `internal-error` | `SyntheticPersonRestContractIT.unexpectedExceptionIsA500InternalErrorProblemWithoutItsMessage` (T16b, test-only throwing controller) |
-| 413 / 415 | not built yet (T17) |
+| 413 `payload-too-large` / 415 `unsupported-media-type` | `bridge-runtime/.../http/RequestBodyIT` (T17; problem shape checked, the runtime fixture has no published `Problem` schema) |
 
 ## Phase 5: Inputs and transport (MVP)
 
@@ -493,7 +493,7 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 - **Tests:** on a POST operation in the runtime `test-bundle` fixture, so the synthetic connector isn't needed yet.
 
 **Acceptance criteria:**
-- [ ] `RequestBodyIT` on `test-bundle`:
+- [x] `RequestBodyIT` on `test-bundle`:
   - a valid body → 200;
   - 256 KiB + 1 → 413, without reading the whole body into memory (`Content-Length`, plus a limit on chunked streams);
   - `text/plain` → 415;
@@ -501,8 +501,8 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
   - an unknown property → 400 (`rule: additionalProperties`);
   - a wrong type → 400.
   None makes a SOAP call, and no 400 body echoes a value.
-- [ ] `RequestValidatorTest` covers body schemas (local `$ref`s resolved, remote ones blocked)
-- [ ] The limits are SPEC §7.2's defaults, set explicitly. Raising one is an "ask first" change (SPEC §13).
+- [x] `RequestValidatorTest` covers body schemas (local `$ref`s resolved, remote ones blocked)
+- [x] The limits are SPEC §7.2's defaults, set explicitly. Raising one is an "ask first" change (SPEC §13).
 
 **Verification:** `./mvnw -B -ntp -pl bridge-runtime -am verify -Dit.test='RequestBody*IT' -Dtest=RequestValidatorTest -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false`
 **Dependencies:** Checkpoint D · **Scope:** M–L (split into "limits + 413/415" and "schema + mapping input" if it grows)

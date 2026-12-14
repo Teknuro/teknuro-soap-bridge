@@ -76,9 +76,9 @@ class RequestValidatorTest {
     }
 
     @Test
-    void requestBodiesAreRefusedUntilBodyValidationExists() throws Exception {
+    void nonJsonRequestBodiesAreRefusedAtLoad() throws Exception {
         URL doc = write(params("").replace("      responses:",
-                "      requestBody:\n        content:\n          application/json:\n            schema: { type: object }\n      responses:"));
+                "      requestBody:\n        content:\n          application/xml:\n            schema: { type: object }\n      responses:"));
 
         assertThatThrownBy(() -> RequestValidator.load(doc, List.of(GET_THING)))
                 .isInstanceOf(IllegalStateException.class)
@@ -93,7 +93,82 @@ class RequestValidatorTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void validBodyPasses() throws Exception {
+        assertThat(bodyValidator(BODY_SCHEMA).validate("search", Map.of(), Map.of(), json("{\"name\":\"widget\",\"filter\":{\"tag\":\"a\"}}"))).isEmpty();
+    }
+
+    @Test
+    void unknownPropertyIsAdditionalPropertiesWithoutEchoingItsName() throws Exception {
+        List<Violation> violations = bodyValidator(BODY_SCHEMA).validate("search", Map.of(), Map.of(), json("{\"name\":\"w\",\"secretKey42\":1}"));
+
+        assertThat(violations).containsExactly(new Violation("body", "additionalProperties"));
+        assertThat(violations.toString()).doesNotContain("secretKey42");
+    }
+
+    @Test
+    void wrongTypeNamesTheFieldThroughALocalRef() throws Exception {
+        RequestValidator v = bodyValidator(BODY_SCHEMA);
+
+        assertThat(v.validate("search", Map.of(), Map.of(), json("{\"name\":5}"))).containsExactly(new Violation("body.name", "type"));
+        assertThat(v.validate("search", Map.of(), Map.of(), json("{\"name\":\"w\",\"filter\":{\"tag\":7}}")))
+                .containsExactly(new Violation("body.filter.tag", "type"));
+    }
+
+    @Test
+    void missingRequiredBodyIsReported() throws Exception {
+        assertThat(bodyValidator(BODY_SCHEMA).validate("search", Map.of(), Map.of(), null)).containsExactly(new Violation("body", "required"));
+    }
+
+    @Test
+    void remoteSchemaReferenceInABodyIsNeverFetched() throws Exception {
+        URL doc = write(BODY_SCHEMA.replace("$ref: '#/components/schemas/Filter'", "$ref: '" + canary.baseUrl() + "/evil.json'"));
+
+        assertThatThrownBy(() -> RequestValidator.load(doc, List.of(SEARCH)).validate("search", Map.of(), Map.of(), json("{\"name\":\"w\"}")))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
     // --- helpers ---
+
+    private static final Operation SEARCH = op("search", "POST", "/api/v1/things/search");
+
+    /** POST with a required JSON body: Search (closed object) with a nested Filter reached by a local $ref. */
+    private static final String BODY_SCHEMA = """
+            openapi: 3.1.0
+            info: { title: t, version: '1' }
+            paths:
+              /api/v1/things/search:
+                post:
+                  requestBody:
+                    required: true
+                    content:
+                      application/json:
+                        schema: { $ref: '#/components/schemas/Search' }
+                  responses:
+                    '200': { description: ok }
+            components:
+              schemas:
+                Search:
+                  type: object
+                  additionalProperties: false
+                  required: [name]
+                  properties:
+                    name: { type: string, maxLength: 20 }
+                    filter: { $ref: '#/components/schemas/Filter' }
+                Filter:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    tag: { type: string }
+            """;
+
+    private RequestValidator bodyValidator(String yaml) throws Exception {
+        return RequestValidator.load(write(yaml), List.of(SEARCH));
+    }
+
+    private static tools.jackson.databind.JsonNode json(String text) {
+        return tools.jackson.databind.json.JsonMapper.builder().build().readTree(text);
+    }
 
     private RequestValidator validator(String yaml) throws Exception {
         return RequestValidator.load(write(yaml), List.of(GET_THING));

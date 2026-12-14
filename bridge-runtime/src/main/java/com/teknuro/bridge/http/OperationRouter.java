@@ -25,13 +25,13 @@ public final class OperationRouter {
         }
     }
 
-    public OperationRouter(RequestMappingHandlerMapping mapping, ConnectorManifest manifest, BridgePipeline pipeline) {
+    public OperationRouter(RequestMappingHandlerMapping mapping, ConnectorManifest manifest, BridgePipeline pipeline, HttpLimits limits) {
         for (ConnectorManifest.Operation op : manifest.operations()) {
             RequestMappingInfo route = RequestMappingInfo.paths(op.http().path())
                     .methods(RequestMethod.valueOf(op.http().method()))
                     .options(mapping.getBuilderConfiguration())
                     .build();
-            mapping.registerMapping(route, new BridgeController(op.id(), pipeline), HANDLE);
+            mapping.registerMapping(route, new BridgeController(op.id(), pipeline, limits.maxBodyBytes()), HANDLE);
         }
     }
 }

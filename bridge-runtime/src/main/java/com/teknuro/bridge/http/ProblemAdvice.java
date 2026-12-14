@@ -63,6 +63,11 @@ public class ProblemAdvice {
                 .orElseGet(() -> problem(BridgeError.UPSTREAM_FAULT, request, null));
     }
 
+    @ExceptionHandler(BodyRejectedException.class)
+    ResponseEntity<Map<String, Object>> bodyRejected(BodyRejectedException e, HttpServletRequest request) {
+        return problem(e.error(), request, null);
+    }
+
     @ExceptionHandler(UpstreamException.class)
     ResponseEntity<Map<String, Object>> upstream(UpstreamException e, HttpServletRequest request) {
         BridgeError error = switch (e) {

@@ -4,6 +4,7 @@ import com.teknuro.bridge.connector.BridgeProperties;
 import com.teknuro.bridge.connector.ConnectorBundle;
 import com.teknuro.bridge.connector.ConnectorBundleLoader;
 import com.teknuro.bridge.http.CorrelationIdFilter;
+import com.teknuro.bridge.http.HttpLimits;
 import com.teknuro.bridge.http.OperationRouter;
 import com.teknuro.bridge.observability.RequestLogFilter;
 import com.teknuro.bridge.soap.SoapInvoker;
@@ -20,7 +21,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 
 /** Loads the one connector bundle at startup (fail-fast, SPEC §5.1) and wires the pipeline and its routes. */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({BridgeProperties.class, WsSecurityCredentials.class})
+@EnableConfigurationProperties({BridgeProperties.class, WsSecurityCredentials.class, HttpLimits.class})
 public class BridgeConfiguration {
 
     @Bean
@@ -42,8 +43,9 @@ public class BridgeConfiguration {
     /** Routes come from the manifest only; the router never sees the endpoint (SPEC §7.3). */
     @Bean
     OperationRouter operationRouter(
-            @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mapping, ConnectorBundle bundle, BridgePipeline pipeline) {
-        return new OperationRouter(mapping, bundle.manifest(), pipeline);
+            @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mapping, ConnectorBundle bundle, BridgePipeline pipeline,
+            HttpLimits limits) {
+        return new OperationRouter(mapping, bundle.manifest(), pipeline, limits);
     }
 
     /** Outermost: every log line of the request, including the summary, carries the correlation id. */

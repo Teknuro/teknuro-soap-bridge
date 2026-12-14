@@ -1,0 +1,21 @@
+# TEST FIXTURE for RequestBodyIT: one POST operation with a JSON body. Not a real connector.
+id: test-body-bundle
+version: 0.0.1
+synthetic: true
+soap:
+  wsdl: wsdl/test.wsdl
+  xsd: xsd/test.xsd
+  service: "{urn:teknuro:test}TestService"
+  port: "{urn:teknuro:test}TestPort"
+  soapVersion: "1.1"
+  endpointRef: test-service
+operations:
+  - id: search-things
+    http: { method: POST, path: "/api/v1/things/search" }
+    soapOperation: "{urn:teknuro:test}SearchThings"
+    soapAction: "urn:teknuro:test#SearchThings"
+    request:  { xslt: xslt/search-things.request.xsl,  element: "{urn:teknuro:test}SearchThingsRequest" }
+    response: { xslt: xslt/search-things.response.xsl, element: "{urn:teknuro:test}SearchThingsResponse" }
+    timeouts: { connectMs: 2000, receiveMs: 10000 }
+security:
+  wsSecurity: none
