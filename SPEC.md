@@ -121,7 +121,7 @@ HTTP 200 JSON          + X-Correlation-ID header; one structured log line, no pa
 | Module | Responsibility | Depends on |
 |---|---|---|
 | `bridge-runtime` | The Spring Boot application. Loads and validates exactly one connector bundle at startup. Contains the pipeline above, security hardening, the error model and observability. **No connector-specific content.** | — |
-| `bridge-testkit` | Shared test support for connector modules: golden-file runner, malicious XML payload corpus, log-capture "canary" assertion, WireMock helpers. Test scope only. | `bridge-runtime` |
+| `bridge-testkit` | Shared test support: golden-file runner, malicious XML payload corpus, throwaway TLS certificates (`TestCertificates`). Test scope only. | — (no runtime dependency, so the runtime's own tests can use it; T7 finding) |
 | `connectors/synthetic-person` | **SYNTHETIC** example connector: WSDL, XSD, `connector.yaml`, `openapi.yaml`, XSLT, WireMock mappings, golden files, connector and E2E tests. | `bridge-runtime` (provided), `bridge-testkit` (test) |
 
 Dependencies point one way: connectors → runtime. The runtime never imports connector code. A connector contains **no Java production code**, only resources and tests.
@@ -134,9 +134,9 @@ Dependencies point one way: connectors → runtime. The runtime never imports co
 | ADR-0002 | CXF `Dispatch<Source>` in **PAYLOAD** mode instead of `wsdl2java` stubs, so the runtime stays generic and XSLT owns the mapping | Decided (user) |
 | ADR-0003 | XSLT 3.0 mappings using `json-to-xml()` / `xml-to-json()` on Saxon-HE, with a five-setting lockdown. Stylesheets come only from the connector bundle on the classpath. | Accepted (Checkpoint A) |
 | ADR-0004 | Contract-first OpenAPI per connector. Requests are validated against it at runtime (networknt json-schema-validator 3.x, OpenAPI 3.1 dialect) and responses in tests. | Accepted (T11) |
-| ADR-0005 | Each connector is its own Maven module, added to the image as a separate layer | Decided (user) |
-| ADR-0006 | One hardened XML parser factory used for every XML parse | Proposed |
-| ADR-0007 | WS-Security limited to UsernameToken via WSS4J | Decided (user) |
+| ADR-0005 | Each connector is its own Maven module, added to the image as a separate layer | Accepted (T22) |
+| ADR-0006 | One hardened XML parser factory used for every XML parse | Accepted (T5, C9) |
+| ADR-0007 | WS-Security limited to UsernameToken via WSS4J | Accepted (T9) |
 | ADR-0008 | Error model: RFC 9457 `application/problem+json` and the status mapping in §5.3 | Accepted (Checkpoint C) |
 | ADR-0009 | HTTP conduit: keep the `java.net.http` default, map failures on the first cause, one overall deadline per call | Accepted (Checkpoint A) |
 | ADR-0010 | Observability: ECS JSON logs, OpenTelemetry tracing, Prometheus metrics | Accepted (logging at Checkpoint C, tracing and metrics in T21) |

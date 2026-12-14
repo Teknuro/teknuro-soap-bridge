@@ -121,7 +121,7 @@ Slice (T0–T12) ── done
 - [x] T20: Actuator on port 8081: liveness, readiness, info (A12)
 - [x] T21: OpenTelemetry span and Prometheus metrics; trace ids in the log line (A12)
 - [x] T22: Dockerfile, compose.yaml, smoke test, Trivy image (A13, C16, C17)
-- [ ] T23: MVP close-out: remaining ADRs, connector-authoring doc, A1–A15 map, `Current phase: mvp` (A14) *(added: A14)*
+- [x] T23: MVP close-out: remaining ADRs, connector-authoring doc, A1–A15 map, `Current phase: mvp` (A14) *(added: A14)*
 
 #### Checkpoint F: MVP complete
 

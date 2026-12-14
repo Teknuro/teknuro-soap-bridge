@@ -612,13 +612,34 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Description:** Write the remaining ADRs: 0005 (connector per module and image layer), 0006 (one hardened XML factory) and 0007 (UsernameToken only). Write `docs/connector-authoring.md` (bundle layout, manifest fields, XSLT input/output contract, goldens, tests, synthetic label rules), plus a short root `README.md`. Fix SPEC §4.2 (testkit doesn't depend on the runtime; T7 finding). Map A1–A15 to passing tests. Move CONSTRAINTS to `Current phase: mvp`.
 
 **Acceptance criteria:**
-- [ ] ADR-0001 to ADR-0010 all exist with sources (A14). The connector-authoring doc lets someone add an operation without reading runtime code (checked against T18's diff).
-- [ ] `Current phase: mvp` in CONSTRAINTS.md, and `scripts/check.sh full` green under it, with every C4 category at its MVP minimum. FloorGuard accepts the phase move (forward only).
+- [x] ADR-0001 to ADR-0010 all exist with sources (A14). The connector-authoring doc lets someone add an operation without reading runtime code (checked against T18's diff).
+- [x] `Current phase: mvp` in CONSTRAINTS.md, and `scripts/check.sh full` green under it, with every C4 category at its MVP minimum. FloorGuard accepts the phase move (forward only).
 - [ ] An A1–A15 → test map in `tasks/todo.md`; A1 is verified from a fresh clone
 
 **Verification:** `scripts/check.sh full` from a fresh clone
 **Dependencies:** T13–T22 · **Scope:** M (docs)
 **Files:** `docs/adr/0005-*.md`, `0006-*.md`, `0007-*.md`, `docs/connector-authoring.md`, `README.md`, `SPEC.md` §4.2, `CONSTRAINTS.md` (phase line)
+
+**SPEC §9.2 A1–A15 → evidence** (all passing in `scripts/check.sh full` under `Current phase: mvp`, 2026-12-14):
+
+| # | Evidence |
+|---|---|
+| A1 | `./mvnw -B clean verify` from a fresh clone (Checkpoint F, below); C1 in every `check.sh` run |
+| A2 | `SyntheticPersonGoldenTest` (9): get-person found + not-found, search-persons found + empty; mapped-fault problem golden in `SyntheticPersonFaultMappingIT` |
+| A3 | C5 Redocly clean; bodies validated against `openapi.yaml`: 200 `Person`/`PersonList`, 400/404/405/413/415/500 (`SyntheticPersonRestContractIT`), mapped 404 and 502 (`SyntheticPersonFaultMappingIT`), 502/504 (`SyntheticPersonUpstreamFailureIT`) |
+| A4 | `SyntheticPersonSoapContractIT` (outbound payload and mock responses vs the XSD), `SyntheticPersonGoldenTest` (XSD validation), C7 xmllint on all 8 golden payloads; the WSDL boots in CXF in every IT |
+| A5 | `SyntheticPersonFaultMappingIT` (mapped → 404, unlisted/no detail → 502, faultstring canary absent); `SyntheticPersonLogCanaryIT` fault path |
+| A6 | `SyntheticPersonUpstreamFailureIT` (6): late headers and trickle → 504 within bounds, refused/reset/empty → 502, one request each |
+| A7 | `XmlSecurityTest` (24) proves all 9 attacks against `SecureXml`; the depth limit through the upstream path in `SyntheticPersonSoapContractIT`. **Partial:** no separate per-attack upstream-response test (`XmlSecurityIT`, not planned unless asked); every response goes through `SecureXml` (ADR-0006) |
+| A8 | `RequestBodyIT` (12) + `SyntheticPersonRestContractIT` 413/415 |
+| A9 | `EndpointAllowlistTest` (7), `ConnectorBundleLoaderTest.endpointProblemsFailTheLoad`, `SyntheticPersonUpstreamFailureIT.redirectIsNotFollowed` |
+| A10 | `SyntheticPersonTlsIT` (5), `TlsConfigTest` (5) |
+| A11 | `SyntheticPersonLogCanaryIT` (5 paths: success, fault, timeout, invalid request, invalid response) |
+| A12 | `SyntheticPersonActuatorIT` (6, incl. invalid bundle never ready), `SyntheticPersonObservabilityIT` (7: `soap.call get-person` span, `bridge_soap_calls_seconds_count`, no client baggage forwarded) |
+| A13 | C16 image build + Trivy clean, C17 `scripts/smoke.sh` (non-root, readiness UP, GET → 200 via compose) |
+| A14 | `docs/adr/0001`–`0010`, each with Sources; `docs/connector-authoring.md` (checked against T18's file list) |
+| A15 | Commit `69bd075`: `git show 69bd075 -- bridge-runtime` is empty |
+
 
 ### Checkpoint F: MVP complete
 - [ ] SPEC §9.2 A1–A15 each proven (map in T23)

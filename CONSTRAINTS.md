@@ -6,7 +6,7 @@ This file is the bar for "good enough to merge". **It is never weakened to make 
 
 Every check blocks (decided 2026-12-11). There are no warn-only gates.
 
-Current phase: slice
+Current phase: mvp
 
 Phases run in order `slice` → `mvp`. The phase decides which C4 test categories are due (see the C4 table). Moving the phase forward only tightens the bar. Moving it back is a loosening, and FloorGuard flags it.
 
