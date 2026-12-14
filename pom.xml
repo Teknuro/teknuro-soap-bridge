@@ -32,6 +32,8 @@
         <wiremock.version>3.13.2</wiremock.version>
         <!-- XSLT 3.0 mappings (SPEC §3, ADR-0003). HE edition, MPL 2.0. -->
         <saxon.version>13.1</saxon.version>
+        <!-- C14N for golden-file compares (testkit). Same version WSS4J 4.0.3 already brings in: no new artifact. -->
+        <xmlsec.version>4.0.4</xmlsec.version>
     </properties>
 
     <dependencyManagement>

@@ -12,5 +12,34 @@
 
     <artifactId>bridge-testkit</artifactId>
     <name>Teknuro SOAP Bridge :: Testkit</name>
-    <description>Shared test fixtures: the XML attack corpus (SPEC §8). Test scope only, never in the image.</description>
+    <description>Shared test fixtures: XML attack corpus, golden-file runner (SPEC §8). Test scope only, never in the image.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.santuario</groupId>
+            <artifactId>xmlsec</artifactId>
+            <version>${xmlsec.version}</version>
+            <!-- DOM C14N needs no StAX parser; CXF supplies Woodstox where it is needed. -->
+            <exclusions>
+                <exclusion>
+                    <groupId>com.fasterxml.woodstox</groupId>
+                    <artifactId>woodstox-core</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.codehaus.woodstox</groupId>
+                    <artifactId>stax2-api</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 </project>

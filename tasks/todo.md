@@ -195,9 +195,17 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Description:** `XsltMapper` in `bridge-runtime` compiles the connector's stylesheets with the `SecureXml` Processor, builds the normalised request JSON (SPEC §5.1 mapping input), and maps request JSON → payload XML and payload XML → JSON. Add `GoldenFileRunner` to testkit (C14N XML compare, structural JSON compare, `-Dgolden.update=true` local only) and write the two XSLTs.
 
 **Acceptance criteria:**
-- [ ] `SyntheticPersonGoldenTest`: request mapping for `found` equals `golden/get-person/found/soap-request.xml` (C14N), and response mapping equals `found/response.json` (≥ 2 cases, C4)
-- [ ] Mapped request payload validates against `person.xsd` through `SecureXml`
-- [ ] With `golden.update` unset, a mismatch fails and prints a diff. Nothing is ever rewritten.
+- [x] `SyntheticPersonGoldenTest`: request mapping for `found` equals `golden/get-person/found/soap-request.xml` (C14N), and response mapping equals `found/response.json` (≥ 2 cases, C4)
+- [x] Mapped request payload validates against `person.xsd` through `SecureXml`
+- [x] With `golden.update` unset, a mismatch fails and prints a diff. Nothing is ever rewritten.
+
+**Findings:**
+- `SyntheticPersonGoldenTest` has 4 cases (C4 slice minimum is 2): mapping input = `found/request.json`; request mapping = `soap-request.xml` for `found` and `not-found`, and each validates against `person.xsd`; response mapping = `found/response.json`. The fault response mapping (`fault.xsl`) is MVP scope.
+- **Mutation-checked:** a stylesheet reading the wrong JSON key fails both request cases, and dropping `email` fails the response case. Each failure prints a `-`/`+` diff, and the golden files stay byte-identical.
+- `XsltMapper` returns the request payload as an XML **string**. It's easy to validate (parse with `SecureXml`), compare and send (T9 can pass a `StreamSource`). It takes the response as a `Document` already parsed by `SecureXml`, wrapped by the same Processor (ADR-0003). Failures raise `MappingException` with a fixed message and no cause (→ 500 `mapping-error`).
+- **C14N** uses Santuario `Canonicalizer` (inclusive C14N 1.0, no comments) at 4.0.4, the version WSS4J already brings in. Its Woodstox dependency is excluded, so CXF's Woodstox stays the only one. Santuario parses internally, so testkit creates no XML factory (C9 also covers testkit's `src/main`).
+- `golden.update` mode exists (SPEC §11) but refuses to run when `CI` is set.
+- **SPEC §4.2 says `bridge-testkit` depends on `bridge-runtime`.** It can't: `bridge-runtime`'s tests depend on testkit (T5), and Maven forbids the cycle. Testkit stays runtime-free; connector modules depend on both.
 
 **Verification:**
 - [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify`
