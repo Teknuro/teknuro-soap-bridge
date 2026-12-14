@@ -19,6 +19,7 @@
     <name>Teknuro SOAP Bridge</name>
 
     <modules>
+        <module>bridge-testkit</module>
         <module>bridge-runtime</module>
     </modules>
 
@@ -45,6 +46,12 @@
                 <groupId>net.sf.saxon</groupId>
                 <artifactId>Saxon-HE</artifactId>
                 <version>${saxon.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.teknuro.bridge</groupId>
+                <artifactId>bridge-testkit</artifactId>
+                <version>${project.version}</version>
+                <scope>test</scope>
             </dependency>
             <dependency>
                 <groupId>org.wiremock</groupId>

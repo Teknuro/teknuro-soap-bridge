@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Test fixture: climbs out of the bundle directory (must be refused). -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:teknuro:test">
+  <xs:include schemaLocation="../outside.xsd"/>
+</xs:schema>

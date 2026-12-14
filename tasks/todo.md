@@ -148,17 +148,26 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Description:** One hardened factory for every XML parse, XSD validation and the Saxon `Processor` (C9). Create the `bridge-testkit` module holding the attack corpus, and prove all 9 attacks from CONSTRAINTS C10 are rejected by `SecureXml`.
 
 **Acceptance criteria:**
-- [ ] `SecureXml` exposes the hardened DOM/StAX parsing, a `SchemaFactory` limited to bundle resources, and the locked-down Saxon `Processor` (lockdown from T4). No XML factory is created elsewhere in `src/main` (FloorGuard C9 clean).
-- [ ] The Processor applies all five T4 lockdown settings, and the T4 attack cases (doc/unparsed-text/collection/import from file and http, result-document, xsl:evaluate, environment variables) move from `SaxonSpikeTest` into `XmlSecurityTest` against `SecureXml`'s Processor. A test also asserts each of the five settings is set, because removing one of a pair fails no attack case (ADR-0003)
-- [ ] `XmlSecurityTest`: XXE file, XXE http, parameter-entity XXE, billion laughs, quadratic blowup, DOCTYPE, depth > 64, oversized (> 5 MiB), XInclude are each rejected in < 2 s with no file read and 0 requests to a canary server (≥ 9 cases)
-- [ ] CXF StAX limits from SPEC §7.1 are set as bus properties (asserted in a unit test)
+- [x] `SecureXml` exposes the hardened DOM/StAX parsing, a `SchemaFactory` limited to bundle resources, and the locked-down Saxon `Processor` (lockdown from T4). No XML factory is created elsewhere in `src/main` (FloorGuard C9 clean).
+- [x] The Processor applies all five T4 lockdown settings, and the T4 attack cases (doc/unparsed-text/collection/import from file and http, result-document, xsl:evaluate, environment variables) move from `SaxonSpikeTest` into `XmlSecurityTest` against `SecureXml`'s Processor. A test also asserts each of the five settings is set, because removing one of a pair fails no attack case (ADR-0003)
+- [x] `XmlSecurityTest`: XXE file, XXE http, parameter-entity XXE, billion laughs, quadratic blowup, DOCTYPE, depth > 64, oversized (> 5 MiB), XInclude are each rejected in < 2 s with no file read and 0 requests to a canary server (≥ 9 cases)
+- [x] CXF StAX limits from SPEC §7.1 are set as bus properties (asserted in a unit test)
+
+**Findings:**
+- `XmlSecurityTest` has 24 cases (C4 needs 9). The 9 C10 attacks are an `XmlAttack` enum in `bridge-testkit` (SPEC §8 called it `XmlAttackCorpus`). Static attacks are files in `xml-attacks/` with `${SECRET_URI}`/`${CANARY_URL}` placeholders; quadratic blowup, depth 65 and > 5 MiB are generated, so the repo holds no big fixtures.
+- **XInclude isn't "rejected"; it is ignored.** `xi:include` stays a plain element. The test asserts the secret isn't in the document and the canary saw nothing.
+- **Mutation-checked**, one defence removed at a time, each caught by at least one test: depth limit, the 5 MiB cap (read limit *and* check: removing only the check still rejects, because the truncated read is malformed), all DBF hardening, XInclude, the XSD bundle check, the message-free validation error, `DISABLE_XSL_EVALUATE`, `ALLOWED_PROTOCOLS`, the StAX bus property.
+- **XSD resolution:** a resolver-supplied stream bypasses `ACCESS_EXTERNAL_SCHEMA=""`, which is how in-bundle includes work while everything else is blocked twice (resolver refusal, then the access property). `..` is refused outright.
+- **No StAX factory of our own:** nothing in our code parses with StAX. CXF does, so `SecureXml.applyStaxLimits(bus)` sets the limits on CXF's bus. T9 must call it.
+- **"Move" became "copy":** `SaxonSpikeTest` keeps its attack cases. Deleting them trips FloorGuard's `assertion-removed`, and Checkpoint A keeps all spike tests. It's the reference the lockdown was mutation-checked against.
+- **C9 tightened:** the pattern only caught `.newInstance`, so `newDefaultInstance()`/`newFactory()` outside `com.teknuro.bridge.xml` slipped through. FloorGuard and CONSTRAINTS now match `.new(Default)?(Instance|Factory)`; checked with a stray-factory probe.
 
 **Verification:**
 - [ ] `./mvnw -B -ntp -pl bridge-runtime,bridge-testkit -am verify`
 - [ ] `scripts/check.sh fast` (C9)
 
 **Dependencies:** Checkpoint A · **Scope:** M
-**Files:** `bridge-testkit/pom.xml`, `pom.xml` (module), `bridge-runtime/.../xml/SecureXml.java`, `bridge-testkit/src/main/resources/xml-attacks/*.xml`, `bridge-runtime/src/test/java/.../xml/XmlSecurityTest.java`
+**Files:** `bridge-testkit/pom.xml`, `pom.xml` (module), `bridge-runtime/.../xml/{SecureXml,XmlRejectedException}.java`, `bridge-testkit/.../testkit/XmlAttack.java`, `bridge-testkit/src/main/resources/xml-attacks/*.xml`, `bridge-runtime/src/test/java/.../xml/XmlSecurityTest.java`, `bridge-runtime/src/test/resources/xml/*.xsd`, `scripts/FloorGuard.java` + `CONSTRAINTS.md` (C9 pattern)
 
 ### T6: Synthetic connector contract artefacts
 **Description:** Create `connectors/synthetic-person` as a resources-only module with the SYNTHETIC contract from SPEC §5.1–5.4: WSDL, XSD, `openapi.yaml`, `connector.yaml` (one operation, `get-person`), README with the synthetic notice, and golden SOAP payloads for `found` and `not-found`.
@@ -210,6 +219,7 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 - [ ] `SyntheticPersonSoapContractIT` (WireMock, synthetic WSDL): the outbound payload is XSD-valid and carries the UsernameToken, SOAPAction and correlation header; the response payload is XSD-validated and returned as a `Source` (≥ 1 case, C4)
 - [ ] An XSD-invalid upstream response raises a typed `UpstreamInvalidResponse` (it will map to 502), and the exception message holds no payload text
 - [ ] Credentials come only from config; a test asserts the password never appears in the exception text or `toString()`
+- [ ] `SecureXml.applyStaxLimits` is applied to the invoker's bus, and a WireMock response nested 65 deep is rejected (→ 502), proving CXF honours the limits, not just that they are set (T5 finding)
 - [ ] Overall deadline (ADR-0009): a WireMock upstream trickling its body under `receiveMs` per chunk but past `connectMs + receiveMs` in total fails with a typed `UpstreamTimeout` (→ 504) within the deadline + 1 s, and cancelling releases the connection (WireMock sees exactly one request; a follow-up call succeeds)
 - [ ] CXF's `PhaseInterceptorChain` fault logging can't leak payloads (T2 finding): its logger is turned off in `application.yaml` (or faults are logged without the message), and a test sends a schema-invalid outbound payload with a canary value and asserts the canary is absent from all captured log output
 

@@ -59,7 +59,7 @@ public class FloorGuard {
 
     /** C9: XML/XSLT factories only inside com.teknuro.bridge.xml. */
     private static final Pattern XML_FACTORY = Pattern.compile(
-            "(DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory|SchemaFactory)\\.newInstance"
+            "(DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory|SchemaFactory)\\.new(Default)?(Instance|Factory)"
             + "|new\\s+Processor\\s*\\(");
 
     /** Golden files must move together with a mapping change in the same connector. */

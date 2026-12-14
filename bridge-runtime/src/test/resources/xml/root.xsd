@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Test fixture: a bundle schema that includes a sibling file (allowed). -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="urn:teknuro:test" xmlns:t="urn:teknuro:test" elementFormDefault="qualified">
+  <xs:include schemaLocation="types.xsd"/>
+  <xs:element name="Person" type="t:PersonType"/>
+</xs:schema>
