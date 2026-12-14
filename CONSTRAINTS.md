@@ -31,7 +31,7 @@ These hold from the first commit and need no numbers:
   - no `TODO` standing in for an implementation
 - **No secrets** in the repo, the image, logs or test fixtures.
 - **No payload logging by default.** No CXF logging feature or interceptors, and no body/envelope/header values in log statements.
-- **Golden files change only with a mapping change.** A diff that touches `golden/**` must also touch an `.xsl`, `.xsd`, `.wsdl` or `connector.yaml` in the same connector.
+- **Existing golden files change only with a mapping change.** A diff that modifies or deletes a file under `golden/**` must also touch an `.xsl`, `.xsd`, `.wsdl` or `connector.yaml` in the same connector. Adding a new golden file is allowed on its own: it adds an expectation and can't rewrite one to match.
 - **This file is not loosened** in the same change as the code that was failing it.
 
 Checked by `java scripts/FloorGuard.java --base origin/main` (diff-scoped; exit 0 clean, 1 violation, 2 could not run). This is a Java single-file adaptation of the agent-skills floor-guard reference, so the project needs no second runtime.

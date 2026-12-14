@@ -133,6 +133,7 @@ public class FloorGuard {
         var removed = new ArrayList<Line>();
         var deleted = new ArrayList<String>();
         var changed = new HashSet<String>();
+        var created = new HashSet<String>();
         String file = "", oldFile = "";
         boolean inHeader = false;
         for (String line : diff.toString().split("\n", -1)) {
@@ -144,6 +145,7 @@ public class FloorGuard {
                     String newFile = pathOf(line.substring(4));
                     file = newFile.equals("/dev/null") ? oldFile : newFile;
                     if (newFile.equals("/dev/null")) deleted.add(file);
+                    if (oldFile.equals("/dev/null")) created.add(file);
                     changed.add(file);
                 }
             } else if (line.startsWith("+")) added.add(new Line(file, line.substring(1)));
@@ -176,9 +178,11 @@ public class FloorGuard {
             }
         }
 
-        // Golden files only change together with a mapping change in the same connector.
+        // An existing golden file is changed or deleted only together with a mapping change in the same connector.
+        // A new golden file adds an expectation; it can't rewrite one to match, so it is allowed on its own.
         Set<String> goldenConnectors = new HashSet<>();
         for (String f : changed) {
+            if (created.contains(f)) continue;
             Matcher m = GOLDEN.matcher(f);
             if (m.find()) goldenConnectors.add(m.group(1));
         }
@@ -186,7 +190,7 @@ public class FloorGuard {
             boolean mappingChanged = changed.stream()
                     .anyMatch(f -> f.startsWith("connectors/" + c + "/") && !GOLDEN.matcher(f).find() && MAPPING.matcher(f).find());
             if (!mappingChanged) {
-                findings.add(new Finding("golden-without-mapping-change", "connectors/" + c, "golden files changed, no .xsl/.xsd/.wsdl/connector.yaml change"));
+                findings.add(new Finding("golden-without-mapping-change", "connectors/" + c, "existing golden files changed, no .xsl/.xsd/.wsdl/connector.yaml change"));
             }
         }
 
