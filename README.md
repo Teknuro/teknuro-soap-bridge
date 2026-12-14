@@ -212,13 +212,13 @@ flowchart LR
     oas -- no --> e400[400 invalid-request]
     oas --> xslt{request XSLT valid?}
     xslt -- no --> e500[500 mapping-error]
-    xslt --> call{SOAP call}
-    call -- deadline --> e504[504 upstream-timeout]
-    call -- refused, reset, TLS --> e502a[502 upstream-unavailable]
-    call -- fault --> fault{listed in faults:?}
+    xslt --> soap{SOAP call}
+    soap -- deadline --> e504[504 upstream-timeout]
+    soap -- refused, reset, TLS --> e502a[502 upstream-unavailable]
+    soap -- fault --> fault{listed in faults:?}
     fault -- yes --> emap[configured status]
     fault -- no --> e502b[502 upstream-fault]
-    call --> resp{safe and XSD-valid?}
+    soap --> resp{safe and XSD-valid?}
     resp -- no --> e502c[502 upstream-invalid-response]
     resp --> ok([200 JSON])
 ```
