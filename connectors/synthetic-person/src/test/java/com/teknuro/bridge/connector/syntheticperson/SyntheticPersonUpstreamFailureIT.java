@@ -22,12 +22,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -49,18 +47,16 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * SYNTHETIC EXAMPLE – not derived from any real system.
  * SPEC A6, A9, CONSTRAINTS C4 UpstreamFailureIT: over real HTTP, each upstream failure becomes the right
  * problem+json within the time bound, with one upstream request and no retry, and a redirect is not followed.
- * Short timeouts come from a test-only copy of the bundle ({@link #FAST}); production has no override switch.
+ * Short timeouts come from a test-only copy of the bundle ({@link FastBundle}); production has no override switch.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class SyntheticPersonUpstreamFailureIT {
 
-    /** The synthetic bundle with only {@code id} and timeouts changed: connect 500 ms, receive 1000 ms. */
-    static final String FAST = "synthetic-person-fast";
-    static final int CONNECT_MS = 500;
-    static final int RECEIVE_MS = 1_000;
+    static final int CONNECT_MS = FastBundle.CONNECT_MS;
+    static final int RECEIVE_MS = FastBundle.RECEIVE_MS;
 
     static {
-        writeFastBundle();
+        FastBundle.write();
     }
 
     @RegisterExtension
@@ -191,7 +187,7 @@ class SyntheticPersonUpstreamFailureIT {
     // --- helpers ---
 
     static void properties(DynamicPropertyRegistry registry, java.util.function.Supplier<Object> url) {
-        registry.add("bridge.connector.id", () -> FAST);
+        registry.add("bridge.connector.id", () -> FastBundle.ID);
         registry.add("bridge.endpoints.person-service.url", url);
         registry.add("bridge.outbound.allowed-endpoints[0]", url);
         registry.add("bridge.ws-security.username", () -> "synthetic-user");
@@ -246,32 +242,5 @@ class SyntheticPersonUpstreamFailureIT {
         SchemaRegistry registry = SchemaRegistry.withDefaultDialect(Dialects.getOpenApi31(),
                 b -> b.schemas(Map.of("urn:test:openapi", doc)).schemaLoader(l -> l.fetchRemoteResources(false)));
         return registry.getSchema(SchemaLocation.of("urn:test:openapi" + pointer));
-    }
-
-    /** Copies the real bundle sources into target/test-classes/connector/synthetic-person-fast, rewriting id and timeouts. */
-    private static void writeFastBundle() {
-        try {
-            Path source = Path.of("src/main/resources/connector/synthetic-person");
-            Path target = Path.of(SyntheticPersonUpstreamFailureIT.class.getProtectionDomain().getCodeSource().getLocation().toURI())
-                    .resolve("connector").resolve(FAST);
-            try (Stream<Path> files = Files.walk(source)) {
-                for (Path f : files.toList()) {
-                    Path t = target.resolve(source.relativize(f).toString());
-                    if (Files.isDirectory(f)) Files.createDirectories(t);
-                    else Files.copy(f, t, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                }
-            }
-            Path manifest = target.resolve("connector.yaml");
-            String original = Files.readString(manifest);
-            String fast = original.replace("id: synthetic-person\n", "id: " + FAST + "\n")
-                    .replace("timeouts: { connectMs: 2000, receiveMs: 10000 }",
-                            "timeouts: { connectMs: " + CONNECT_MS + ", receiveMs: " + RECEIVE_MS + " }");
-            if (fast.equals(original) || !fast.contains("id: " + FAST) || !fast.contains("receiveMs: " + RECEIVE_MS)) {
-                throw new IllegalStateException("connector.yaml changed shape; update writeFastBundle");
-            }
-            Files.writeString(manifest, fast);
-        } catch (IOException | java.net.URISyntaxException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

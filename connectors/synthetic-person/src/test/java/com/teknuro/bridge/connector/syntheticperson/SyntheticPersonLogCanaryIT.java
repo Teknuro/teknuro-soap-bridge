@@ -15,6 +15,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -25,6 +26,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.NestedTestConfiguration;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -32,7 +34,8 @@ import tools.jackson.databind.json.JsonMapper;
  * SYNTHETIC EXAMPLE – not derived from any real system.
  * SPEC §6, §9.1-6, A11, CONSTRAINTS C12: one structured summary line per request, and no payload, path
  * value, password or token anywhere in the captured stdout/stderr (every console appender, CXF via JUL
- * included). Success path; the fault, timeout, invalid-request and invalid-response paths are MVP backlog.
+ * included), on the success, fault, timeout, invalid-request and invalid-response paths. The timeout case
+ * runs in its own context on the {@link FastBundle} copy, so it takes 1 s, not 10.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -95,6 +98,105 @@ class SyntheticPersonLogCanaryIT {
         assertThat(field(line, "http.status")).isEqualTo("200");
         assertThat(field(line, "outcome")).isEqualTo("success");
         assertThat(field(line, "durationMs")).matches("\\d+");
+    }
+
+    @Test
+    void faultPathLogsNeitherFaultstringNorDetail(CapturedOutput output) throws Exception {
+        wm.stubFor(post(urlEqualTo("/soap/person")).willReturn(aResponse().withStatus(500)
+                .withHeader("Content-Type", "text/xml; charset=UTF-8")
+                .withBody("<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><soap:Fault>"
+                        + "<faultcode>soap:Client</faultcode><faultstring>" + BODY_CANARY + "</faultstring><detail>"
+                        + golden.read("not-found/soap-response.xml").replaceFirst("(?s)<\\?xml.*?\\?>", "").replace("P999999", PATH_CANARY)
+                        + "</detail></soap:Fault></soap:Body></soap:Envelope>")));
+
+        assertThat(get("/api/v1/persons/" + PATH_CANARY).statusCode()).isEqualTo(404);
+        assertNoCanaryAndOneSummary(output, "fault");
+    }
+
+    @Test
+    void invalidRequestPathLogsNotTheRejectedValue(CapturedOutput output) throws Exception {
+        String rejected = "x" + BODY_CANARY; // fails the personId pattern: this value itself must not be logged
+
+        assertThat(get("/api/v1/persons/" + rejected).statusCode()).isEqualTo(400);
+        assertThat(output.getAll()).doesNotContain(rejected).doesNotContain(BODY_CANARY);
+        assertNoCanaryAndOneSummary(output, "invalid_request");
+        assertThat(wm.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void invalidResponsePathLogsNotTheOffendingValue(CapturedOutput output) throws Exception {
+        // personId breaks the XSD pattern with the canary as its value: schema errors quote the value.
+        wm.stubFor(post(urlEqualTo("/soap/person")).willReturn(aResponse()
+                .withHeader("Content-Type", "text/xml; charset=UTF-8")
+                .withBody("<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body>"
+                        + golden.read("found/soap-response.xml").replaceFirst("(?s)<\\?xml.*?\\?>", "").replace("P000123", BODY_CANARY)
+                        + "</soap:Body></soap:Envelope>")));
+
+        assertThat(get("/api/v1/persons/" + PATH_CANARY).statusCode()).isEqualTo(502);
+        assertNoCanaryAndOneSummary(output, "invalid_response");
+    }
+
+    /** Own context on the FastBundle copy (receive 1 s), so the timeout case stays fast. */
+    @Nested
+    @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+    @ActiveProfiles("test")
+    class OnShortTimeouts {
+
+        static {
+            FastBundle.write();
+        }
+
+        @DynamicPropertySource
+        static void fastConfig(DynamicPropertyRegistry registry) {
+            registry.add("bridge.connector.id", () -> FastBundle.ID);
+            registry.add("bridge.endpoints.person-service.url", () -> wm.baseUrl() + "/soap/person");
+            registry.add("bridge.outbound.allowed-endpoints[0]", () -> wm.baseUrl() + "/soap/person");
+            registry.add("bridge.ws-security.username", () -> "synthetic-user");
+            registry.add("bridge.ws-security.password", () -> PASSWORD);
+        }
+
+        @LocalServerPort
+        int fastPort;
+
+        @Test
+        void timeoutPathLogsNoneOfTheSlowBody(CapturedOutput output) throws Exception {
+            wm.stubFor(post(urlEqualTo("/soap/person")).willReturn(aResponse().withFixedDelay(3_000)
+                    .withHeader("Content-Type", "text/xml; charset=UTF-8")
+                    .withBody("<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body>"
+                            + golden.read("found/soap-response.xml").replaceFirst("(?s)<\\?xml.*?\\?>", "").replace(">Ada<", ">" + BODY_CANARY + "<")
+                            + "</soap:Body></soap:Envelope>")));
+
+            assertThat(get(fastPort, "/api/v1/persons/" + PATH_CANARY).statusCode()).isEqualTo(504);
+            assertNoCanaryAndOneSummary(output, "timeout");
+        }
+    }
+
+    // --- helpers ---
+
+    @org.junit.jupiter.api.BeforeEach
+    void reset() {
+        wm.resetAll();
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+        return get(port, path);
+    }
+
+    private static HttpResponse<String> get(int port, String path) throws Exception {
+        return HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** No canary, password or WS-Security/SOAP text anywhere in stdout/stderr, and exactly one summary line with this outcome. */
+    private void assertNoCanaryAndOneSummary(CapturedOutput output, String outcome) {
+        String all = output.getAll();
+        assertThat(all).doesNotContain(PATH_CANARY).doesNotContain(BODY_CANARY).doesNotContain(PASSWORD)
+                .doesNotContain("UsernameToken").doesNotContain("wsse:").doesNotContain("Envelope");
+        List<JsonNode> summaries = all.lines().filter(l -> l.startsWith("{")).map(json::readTree)
+                .filter(n -> "request completed".equals(n.path("message").asString())).toList();
+        assertThat(summaries).hasSize(1);
+        assertThat(field(summaries.getFirst(), "outcome")).isEqualTo(outcome);
     }
 
     /** ECS output may nest dotted keys ({@code http.route} → {@code http: {route}}) or keep them flat. */

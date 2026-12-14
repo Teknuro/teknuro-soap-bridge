@@ -105,7 +105,7 @@ Slice (T0–T12) ── done
 - [x] T13: problem+json for 404 and 405 (Spring's own errors)
 - [x] T14: SOAP Fault mapping, `faults:` → configured status (A5)
 - [x] T15: Upstream failures end-to-end: timeout, refused, reset, empty, redirect (A6, A9) *(added: C4 `UpstreamFailureIT` MVP minimum 4)*
-- [ ] T16: Log canary on the fault, timeout, invalid-request and invalid-response paths (A11)
+- [x] T16: Log canary on the fault, timeout, invalid-request and invalid-response paths (A11)
 
 #### Checkpoint D: Error paths complete
 

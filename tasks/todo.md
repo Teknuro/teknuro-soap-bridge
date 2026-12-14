@@ -443,8 +443,8 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Description:** Extend `SyntheticPersonLogCanaryIT` to the fault, timeout, invalid-request and invalid-response paths. Canaries go in the path (where it can still pass validation), the faultstring, the fault detail, the slow/invalid response body and the rejected request value.
 
 **Acceptance criteria:**
-- [ ] 5 canary cases in total (C4 `LogCanaryIT` MVP minimum 5). For each: no canary, password, `UsernameToken`, `wsse:` or `Envelope` in captured output; exactly one summary line with the right `outcome` (`fault`, `timeout`, `invalid_request`, `invalid_response`)
-- [ ] The invalid-request canary is the rejected path value itself, so it's proven not to be logged
+- [x] 5 canary cases in total (C4 `LogCanaryIT` MVP minimum 5). For each: no canary, password, `UsernameToken`, `wsse:` or `Envelope` in captured output; exactly one summary line with the right `outcome` (`fault`, `timeout`, `invalid_request`, `invalid_response`)
+- [x] The invalid-request canary is the rejected path value itself, so it's proven not to be logged
 
 **Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=SyntheticPersonLogCanaryIT`
 **Dependencies:** T14, T15 · **Scope:** S
