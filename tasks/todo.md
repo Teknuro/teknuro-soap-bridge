@@ -614,7 +614,7 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Acceptance criteria:**
 - [x] ADR-0001 to ADR-0010 all exist with sources (A14). The connector-authoring doc lets someone add an operation without reading runtime code (checked against T18's diff).
 - [x] `Current phase: mvp` in CONSTRAINTS.md, and `scripts/check.sh full` green under it, with every C4 category at its MVP minimum. FloorGuard accepts the phase move (forward only).
-- [ ] An A1–A15 → test map in `tasks/todo.md`; A1 is verified from a fresh clone
+- [x] An A1–A15 → test map in `tasks/todo.md`; A1 is verified from a fresh clone *(clone of `ae6af03`: `./mvnw -B clean verify` BUILD SUCCESS, 179 tests, 0 failed/skipped)*
 
 **Verification:** `scripts/check.sh full` from a fresh clone
 **Dependencies:** T13–T22 · **Scope:** M (docs)
@@ -642,6 +642,6 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 
 
 ### Checkpoint F: MVP complete
-- [ ] SPEC §9.2 A1–A15 each proven (map in T23)
-- [ ] `scripts/check.sh full` green under `Current phase: mvp`, from a fresh clone
+- [x] SPEC §9.2 A1–A15 each proven (map in T23) *(A7 partial: per-attack upstream test not built, see map)*
+- [x] `scripts/check.sh full` green under `Current phase: mvp`, from a fresh clone *(2026-12-14: full passed in the repo with host ports 18080/18081; the fresh clone passed `clean verify`)*
 - [ ] Human review

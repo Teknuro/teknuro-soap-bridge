@@ -123,7 +123,7 @@ Slice (T0–T12) ── done
 - [x] T22: Dockerfile, compose.yaml, smoke test, Trivy image (A13, C16, C17)
 - [x] T23: MVP close-out: remaining ADRs, connector-authoring doc, A1–A15 map, `Current phase: mvp` (A14) *(added: A14)*
 
-#### Checkpoint F: MVP complete
+#### Checkpoint F: MVP complete (gates green, A1–A15 mapped; awaiting review)
 
 Not planned unless you ask: a CI workflow (SPEC §15 #10, CI platform undecided); A7's "each attack also as an upstream response" (`XmlSecurityIT`). C4 is already met by `XmlSecurityTest`, and T9 covers depth through CXF. Tell me if you want either as a task.
 
