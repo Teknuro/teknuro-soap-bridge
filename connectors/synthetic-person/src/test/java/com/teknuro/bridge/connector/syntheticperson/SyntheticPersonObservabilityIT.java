@@ -171,6 +171,38 @@ class SyntheticPersonObservabilityIT {
         }
 
         @Test
+        void failedSoapCallSpanHasErrorStatusWithoutPayloadText() throws Exception {
+            spans.reset();
+            wm.resetRequests();
+            wm.stubFor(post(urlEqualTo("/soap/person")).atPriority(1).willReturn(aResponse().withStatus(200)
+                    .withHeader("Content-Type", "text/xml; charset=UTF-8").withBody("<not-soap>errorCanary</not-soap>")));
+
+            assertThat(get(port, "/api/v1/persons/" + PERSON_ID, null).statusCode()).isEqualTo(502);
+
+            SpanData soap = awaitSoapSpanOfThisRequest();
+            assertThat(soap.getStatus().getStatusCode()).isEqualTo(io.opentelemetry.api.trace.StatusCode.ERROR);
+            String everything = soap.getAttributes().asMap() + " " + soap.getEvents() + " " + soap.getStatus();
+            assertThat(everything).doesNotContain("errorCanary").doesNotContain(PERSON_ID).doesNotContain("not-soap");
+        }
+
+        @Test
+        void unsampledCallerTraceStaysUnsampled() throws Exception {
+            // Q13 (a): the parent-based sampler honours the caller's decision, in both directions.
+            spans.reset();
+            wm.resetRequests();
+            HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
+                            URI.create("http://localhost:" + port + "/api/v1/persons/" + PERSON_ID))
+                    .header("traceparent", "00-1af7651916cd43dd8448eb211c80319d-b7ad6b7169203332-00").GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(wm.getAllServeEvents().getFirst().getRequest().getHeader("traceparent"))
+                    .startsWith("00-1af7651916cd43dd8448eb211c80319d-").endsWith("-00");
+            Thread.sleep(500); // longer than the 50 ms export delay: an exported span would be here by now
+            assertThat(spans.getFinishedSpanItems()).noneMatch(s -> s.getTraceId().equals("1af7651916cd43dd8448eb211c80319d"));
+        }
+
+        @Test
         void noOtlpMetricsPushUnlessConfigured() {
             assertThat(context.getBeansOfType(MeterRegistry.class).values())
                     .noneMatch(r -> r.getClass().getName().toLowerCase().contains("otlp"));

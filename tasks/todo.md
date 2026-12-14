@@ -666,9 +666,9 @@ Planned 2026-12-14 from the MVP review of `a69d325..HEAD`. Each item was checked
 **Description:** `BridgePipeline.observedCall` tags `outcome` but never calls `observation.error(e)`, so a failed `soap.call` span is exported as OK. Also decide whether a caller's `traceparent …-01` may force sampling (Q13).
 
 **Acceptance criteria:**
-- [ ] A failed call (timeout, unavailable, invalid response, fault, mapping error) records the exception **class** on the observation: the `soap.call` span has error status, and the `bridge.soap.calls` timer keeps the same `outcome` tags (no new high-cardinality tag, no exception message).
-- [ ] `SyntheticPersonObservabilityIT`: an invalid-response call exports a `soap.call` span with `StatusCode.ERROR` and no payload or fault text in any attribute or event.
-- [ ] Q13 implemented and documented in ADR-0010: (a) keep honouring the caller's sampled flag, with a test showing an unsampled inbound trace stays unsampled; or (b) a sampler that ignores the remote flag, with a test showing `-01` doesn't force sampling.
+- [x] A failed call (timeout, unavailable, invalid response, fault, mapping error) records the exception **class** on the observation: the `soap.call` span has error status, and the `bridge.soap.calls` timer keeps the same `outcome` tags (no new high-cardinality tag, no exception message).
+- [x] `SyntheticPersonObservabilityIT`: an invalid-response call exports a `soap.call` span with `StatusCode.ERROR` and no payload or fault text in any attribute or event.
+- [x] Q13 implemented and documented in ADR-0010: (a) keep honouring the caller's sampled flag, with a test showing an unsampled inbound trace stays unsampled; or (b) a sampler that ignores the remote flag, with a test showing `-01` doesn't force sampling.
 
 **Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test='SyntheticPersonObservabilityIT*,SyntheticPersonLogCanaryIT*'`
 **Dependencies:** none · **Scope:** S

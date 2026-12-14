@@ -66,13 +66,18 @@ public final class BridgePipeline {
             Document response = invoker.invoke(operationId, payload, correlationId, traceHeaders.get());
             outcome = "success";
             return response;
-        } catch (UpstreamException e) {
-            outcome = switch (e) {
-                case UpstreamException.Timeout t -> "timeout";
-                case UpstreamException.Unavailable u -> "unavailable";
-                case UpstreamException.InvalidResponse r -> "invalid_response";
-                case UpstreamException.Fault f -> "fault";
-            };
+        } catch (RuntimeException e) {
+            // Error status on the span and the exception class on the timer. Our exceptions carry fixed messages and no
+            // cause (ADR-0008), so nothing from the payload or the fault reaches the telemetry.
+            observation.error(e);
+            if (e instanceof UpstreamException u) {
+                outcome = switch (u) {
+                    case UpstreamException.Timeout t -> "timeout";
+                    case UpstreamException.Unavailable n -> "unavailable";
+                    case UpstreamException.InvalidResponse r -> "invalid_response";
+                    case UpstreamException.Fault f -> "fault";
+                };
+            }
             throw e;
         } finally {
             upstreamMs.accept((System.nanoTime() - start) / 1_000_000);

@@ -133,7 +133,7 @@ Not planned unless you ask: a CI workflow (SPEC §15 #10, CI platform undecided)
 Source: the MVP review of `a69d325..HEAD`, suggestions #3–#13 (verified against the code or by live probes; none is a known exploitable flaw). T25 and T26 both edit `BridgePipeline.java`, so T26 follows T25; the rest touch separate files: (T25 → T26) ∥ T27 ∥ T28 ∥ T29 → Checkpoint G.
 
 #### Phase 7: Hardening
-- [ ] T25: span error status for failed SOAP calls; sampling decision (#3, #12; Q13)
+- [x] T25: span error status for failed SOAP calls; sampling decision (#3, #12; Q13)
 - [ ] T26: fault mapping resolved in the pipeline, duplicate `faults:` refused, optional title (#5, #6, #13; Q14)
 - [ ] T27: request-body robustness: client aborts, limit range, duplicate JSON keys (#4, #7, #11; Q15, Q17, Q18)
 - [ ] T28: Tomcat-level rejections answer with problem+json and one log line (#8)
@@ -196,22 +196,22 @@ Source: the MVP review of `a69d325..HEAD`, suggestions #3–#13 (verified agains
 10. **`traceparent` to the upstream (SPEC §15 #7, T21).** Recommended: propagate W3C `traceparent` alongside `X-Correlation-ID`, on by default, with `bridge.tracing.propagate-upstream=false` to turn it off.
 11. **Base image (SPEC §15 #9, T22).** Recommended: `eclipse-temurin:25-jre` (the SPEC proposal; Trivy-scanned in C16). Alternative: distroless Java 25 (smaller and no shell, but also no shell for debugging; the smoke test only uses `docker inspect` and HTTP, so it works with either).
 12. **Problem types for Spring's own errors (T13):** add `not-found` (404) and `method-not-allowed` (405) to SPEC §5.3 and ADR-0008. Recommended: yes.
-13. **Resolved 2026-12-14: option (a).** ~~Caller-forced sampling~~ ** (review #12, T25).** A caller's `traceparent …-01` currently forces the bridge to sample. It costs tracing-backend capacity only, and no data leaves.
+13. **Resolved 2026-12-14: option (a).** ~~Caller-forced sampling~~ (review #12, T25). A caller's `traceparent …-01` currently forces the bridge to sample. It costs tracing-backend capacity only, and no data leaves.
     - **(a) Recommended:** keep honouring it (Boot's default parent-based sampler) and document it. The callers are the client's integration platform behind its ingress, and following its sampled traces end to end is the point of propagation (Q10).
     - (b) A sampler that ignores the remote flag, so the bridge's own ratio decides.
-14. **Resolved 2026-12-14: option (a).** ~~Mapped-fault title~~ ** (review #13, T26).**
+14. **Resolved 2026-12-14: option (a).** ~~Mapped-fault title~~ (review #13, T26).
     - **(a) Recommended:** an optional `title` per `faults:` entry, loader-validated, defaulting to today's generic title.
     - (b) Keep the generic title and document it in the connector guide.
-15. **Resolved 2026-12-14: option (a).** ~~Client disconnects while sending the body~~ ** (review #4, T27).**
+15. **Resolved 2026-12-14: option (a).** ~~Client disconnects while sending the body~~ (review #4, T27).
     - **(a) Recommended:** treat it as 400 `invalid-request` with rule `incomplete` and outcome `invalid_request`. The client never sees the response; the point is a log line and metric that don't count it as a server error.
     - (b) A new outcome `client_aborted`, added to SPEC §6, with no problem body.
-16. **Resolved 2026-12-14: option (a).** ~~Pinning images by digest~~ ** (review #10, T29).** SPEC §13 lists "a base image change" as "ask first". Pinning the *approved* tags to their current digests keeps the same images.
+16. **Resolved 2026-12-14: option (a).** ~~Pinning images by digest~~ (review #10, T29). SPEC §13 lists "a base image change" as "ask first". Pinning the *approved* tags to their current digests keeps the same images.
     - **(a) Recommended:** pin now. Bumps are a manual, reviewed one-line change until a CI platform or Renovate exists (SPEC §15 #10), and each bump reruns C16.
     - (b) Wait until CI exists and let Renovate pin and bump.
-17. **Resolved 2026-12-14: option (a).** ~~Rule name for duplicate JSON keys~~ ** (review #11, T27).**
+17. **Resolved 2026-12-14: option (a).** ~~Rule name for duplicate JSON keys~~ (review #11, T27).
     - **(a) Recommended:** `syntax`, the same as other unparseable bodies.
     - (b) A dedicated `duplicateKey`.
-18. **Resolved 2026-12-14: option (a).** ~~Range for `bridge.http.max-body-bytes`~~ ** (review #7, T27).**
+18. **Resolved 2026-12-14: option (a).** ~~Range for `bridge.http.max-body-bytes`~~ (review #7, T27).
     - **(a) Recommended:** 1 KiB to 16 MiB, with the 256 KiB default unchanged. Anything outside fails startup. Raising the default stays "ask first".
     - (b) Only reject values ≤ 0 and overflow.
 
