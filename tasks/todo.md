@@ -74,11 +74,27 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Description:** Prove the default CXF conduit enforces ReceiveTimeout. Record which exception types arrive for each failure, because SPEC §12's `fromTransportFailure` depends on them.
 
 **Acceptance criteria:**
-- [ ] ReceiveTimeout 1 s with WireMock `fixedDelay` 3 s → failure within 1.5 s
-- [ ] ReceiveTimeout 1 s with `chunkedDribbleDelay` (headers fast, body slow, 3 s total) → failure within 1.5 s
-- [ ] Connection refused (closed local port), `CONNECTION_RESET_BY_PEER` and `EMPTY_RESPONSE`: the root-cause exception class is recorded for each
-- [ ] Redirect (302) is not followed by default (WireMock sees no request on the target)
-- [ ] If a timeout case fails: rerun with `force.urlconnection.http.conduit=true`. Whichever conduit passes is recorded in ADR-0009.
+- [x] ReceiveTimeout 1 s with WireMock `fixedDelay` 3 s → failure within 1.5 s (1.0 s)
+- [x] ReceiveTimeout 1 s with `chunkedDribbleDelay` (headers fast, body slow, 3 s total) → failure within 1.5 s. **Corrected:** as written (10 chunks), this never trips, because ReceiveTimeout is per read. The real gap case is a stall after headers (2 chunks, 1.5 s apart), which fails in 1.0 s. The 10-chunk case is kept as a characterisation test.
+- [x] Connection refused (closed local port), `CONNECTION_RESET_BY_PEER` and `EMPTY_RESPONSE`: the exception class is recorded for each (see findings; the *first cause* is what's stable, not the root cause)
+- [x] Redirect (302) is not followed by default (WireMock sees no request on the target)
+- [x] A timeout case failed at first, so I reran with `force.urlconnection.http.conduit=true`. Both conduits behave the same → **keep the default `java.net.http` conduit** (for ADR-0009).
+
+**Findings (for ADR-0009 at Checkpoint A):**
+- **The documented `java.net.http` timeout gap does not reproduce** on CXF 4.2.5 + JDK 25.0.5.1: a stall after headers fails in 1.0 s on the default conduit (URLConnection: 1.3 s). There's no reason to force URLConnection.
+- **ReceiveTimeout is a read-inactivity timeout, not a total deadline,** on both conduits: a body trickling in chunks under 1 s apart ran 2.5 s with ReceiveTimeout 1 s and succeeded. SPEC A6 ("504 within receiveMs + 1s") holds for a silent upstream, not a trickling one. → plan.md open question 5.
+- **Exception mapping:** the transport exception is the **first cause** of the `WebServiceException`, and it is the same class on both conduits:
+
+  | Failure | First cause (java.net.http) | Root cause (java.net.http) |
+  |---|---|---|
+  | late headers / stalled body | `HttpTimeoutException` | `HttpTimeoutException` |
+  | connection refused | `ConnectException` | `ClosedChannelException` ⚠️ |
+  | connection reset | `IOException` | `SocketException` |
+  | empty response | `IOException` | `EOFException` |
+
+  The root cause differs per conduit, so `fromTransportFailure` must map on `getCause()`, checking timeout first, then `ConnectException`, then other `IOException` (`HttpTimeoutException` and `ConnectException` are both `IOException`). **SPEC §12's sample uses `rootCause(failure)`, which is wrong: fix it at Checkpoint A.**
+- **Forcing URLConnection:** with the property set, `HttpClientHTTPConduit` delegates to URLConnection internally. The conduit class name stays the same, but the exceptions change.
+- Connect *timeout* (as opposed to refused) was not tested: it needs a non-routable address, which isn't reliably available on localhost or in CI.
 
 **Verification:**
 - [ ] `./mvnw -B -ntp -pl bridge-runtime verify -Dit.test=ConduitTimeoutSpikeIT`

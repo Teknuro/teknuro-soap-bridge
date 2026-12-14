@@ -49,7 +49,7 @@ T0 prerequisites (JDK 25, first commit, C4 phase-in decision)
 ### Phase 1: Spikes (fail fast)
 - [x] T1: Maven scaffold + Spike 1, CXF 4.2.5 on Boot 4.2
 - [x] T2: Spike 2, Dispatch<Source> + WSS4J UsernameToken + schema validation
-- [ ] T3: Spike 3, java.net.http ReceiveTimeout and failure exception types
+- [x] T3: Spike 3, java.net.http ReceiveTimeout and failure exception types
 - [ ] T4: Spike 4, Saxon-HE json-to-xml/xml-to-json and lockdown
 
 ### Checkpoint A: Go/no-go on the stack
@@ -87,7 +87,7 @@ Fault mapping (A5) · upstream timeout/refused/reset/empty (A6) · input limits 
 | CXF 4.2.5 doesn't run on Boot 4.2 (Spring 7.1, Jackson 3) | High | T1 first. Fallback: Boot 4.1.x, which CXF 4.2.5 builds against. Record in ADR-0001. |
 | ~~WSS4J or schema validation doesn't work with `Dispatch<Source>` PAYLOAD~~ Closed by T2 | — | T2. Fallback: MESSAGE mode with our own envelope. Last resort is wsdl2java stubs, which reopens ADR-0002 with you. |
 | ~~WS-Security needs an extra SAAJ implementation dependency~~ Closed by T1: `saaj-impl` 3.0.6 is transitive | — | T2 finds out. A new dependency is an "ask first" item, so T2 stops and asks. |
-| `java.net.http` conduit ignores ReceiveTimeout mid-body | Med | T3 tests a delayed body, not only a delayed header. Fallback is `force.urlconnection.http.conduit=true`. |
+| ~~`java.net.http` conduit ignores ReceiveTimeout mid-body~~ Closed by T3: a stall after headers times out on both conduits | — | T3 tests a delayed body, not only a delayed header. Fallback is `force.urlconnection.http.conduit=true`. |
 | CXF `PhaseInterceptorChain` logs fault text containing payload values (T2) | High | T9 acceptance: logger off plus a canary test |
 | Saxon lockdown can't block `doc()` / `unparsed-text()` | High | T4. Fallback: reject the stylesheet at load time if it uses those functions (static check), plus a resolver. |
 | **C4 minimums fail every `check.sh task` until the MVP is complete** | High (gate gets ignored) | Decide in T0. See Open Questions. |
@@ -102,3 +102,6 @@ Fault mapping (A5) · upstream timeout/refused/reset/empty (A6) · input limits 
 2. **OpenAPI request validator** (SPEC §15 #5): needed by T11.
 3. **UsernameToken PasswordText + Timestamp, and SOAP 1.1:** the spikes and slice use these defaults unless you say otherwise (SPEC §15 #2, #3).
 4. **Resolved 2026-12-11: initial commit on `main`.** ~~First commit.~~ OK to commit SPEC.md, CONSTRAINTS.md, CLAUDE.md and `scripts/` as the initial commit on a new `main` branch (the repo is on `master` with no commits)? FloorGuard needs a base.
+5. **Total request deadline (new, from T3).** CXF's ReceiveTimeout only limits *inactivity*, so an upstream trickling bytes under `receiveMs` apart can keep a request open indefinitely. Options:
+   - **(a) Recommended:** `SoapInvoker` enforces one overall deadline per call (`connectMs + receiveMs`, or a new `deadlineMs`) by running `dispatch.invokeAsync` and waiting with a timeout, then cancelling. Over the limit → 504 `upstream-timeout`. One test in T9.
+   - (b) Accept inactivity-only for the MVP and reword SPEC A6 to say so.
