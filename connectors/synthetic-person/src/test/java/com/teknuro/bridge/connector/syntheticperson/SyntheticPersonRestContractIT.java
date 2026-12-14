@@ -20,12 +20,16 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -41,6 +45,7 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
+@ExtendWith(OutputCaptureExtension.class)
 class SyntheticPersonRestContractIT {
 
     private static final String OPENAPI = "/connector/synthetic-person/openapi.yaml";
@@ -113,7 +118,57 @@ class SyntheticPersonRestContractIT {
         assertThat(response.body()).doesNotContain("not-soap").doesNotContain("localhost");
     }
 
+    @Test
+    void unknownRouteIsA404ProblemThatDoesNotEchoThePath(CapturedOutput output) throws Exception {
+        HttpResponse<String> response = get("/api/v1/unknown-route-xyz");
+
+        assertThat(response.statusCode()).isEqualTo(404);
+        assertThat(response.headers().firstValue("Content-Type")).hasValueSatisfying(ct -> assertThat(ct).startsWith("application/problem+json"));
+        assertThat(schema("#/components/schemas/Problem").validate(response.body(), InputFormat.JSON)).isEmpty();
+        JsonNode problem = json.readTree(response.body());
+        assertThat(problem.path("type").asString()).isEqualTo("urn:teknuro:bridge:error:not-found");
+        assertThat(problem.path("correlationId").asString()).isEqualTo(response.headers().firstValue("X-Correlation-ID").orElseThrow());
+        assertThat(response.body()).doesNotContain("unknown-route-xyz");
+        assertThat(wm.getAllServeEvents()).isEmpty();
+        assertSummaryLine(output, "404");
+    }
+
+    @Test
+    void wrongMethodIsA405ProblemWithAllowHeader(CapturedOutput output) throws Exception {
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/persons/P000123"))
+                .DELETE().build(), HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(405);
+        assertThat(response.headers().firstValue("Content-Type")).hasValueSatisfying(ct -> assertThat(ct).startsWith("application/problem+json"));
+        assertThat(response.headers().firstValue("Allow")).hasValue("GET");
+        assertThat(schema("#/components/schemas/Problem").validate(response.body(), InputFormat.JSON)).isEmpty();
+        JsonNode problem = json.readTree(response.body());
+        assertThat(problem.path("type").asString()).isEqualTo("urn:teknuro:bridge:error:method-not-allowed");
+        assertThat(problem.path("correlationId").asString()).isEqualTo(response.headers().firstValue("X-Correlation-ID").orElseThrow());
+        assertThat(wm.getAllServeEvents()).isEmpty();
+        assertSummaryLine(output, "405");
+    }
+
     // --- helpers ---
+
+    /** Exactly one summary line for this status: outcome invalid_request and no route template (none matched). */
+    private void assertSummaryLine(CapturedOutput output, String status) {
+        List<JsonNode> lines = output.getAll().lines().filter(l -> l.startsWith("{")).map(json::readTree)
+                .filter(n -> "request completed".equals(n.path("message").asString()))
+                .filter(n -> status.equals(field(n, "http.status"))).toList();
+        assertThat(lines).hasSize(1);
+        assertThat(field(lines.getFirst(), "outcome")).isEqualTo("invalid_request");
+        assertThat(field(lines.getFirst(), "http.route")).isNull();
+    }
+
+    /** ECS output may nest dotted keys or keep them flat. */
+    private static String field(JsonNode line, String dotted) {
+        JsonNode flat = line.get(dotted);
+        if (flat != null) return flat.asString();
+        JsonNode node = line;
+        for (String part : dotted.split("\\.")) node = node.path(part);
+        return node.isMissingNode() ? null : node.asString();
+    }
 
     private HttpResponse<String> get(String path) throws Exception {
         return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET().build(),

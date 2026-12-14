@@ -222,7 +222,7 @@ It must output exactly one element: the SOAP body payload, whose root is the ope
   ```json
   { "personId": "P000123", "givenName": "Ada", "familyName": "Example", "dateOfBirth": "1990-01-31", "email": "ada@example.invalid" }
   ```
-- **400 / 404 / 413 / 415 / 500 / 502 / 504**: `application/problem+json` (§5.3).
+- **400 / 404 / 405 / 413 / 415 / 500 / 502 / 504**: `application/problem+json` (§5.3).
 - Request header `X-Correlation-ID` is optional. The response always includes it.
 
 Only the operation's own API is served on the main port. There is no generic "call any SOAP operation" endpoint.
@@ -241,6 +241,8 @@ Only the operation's own API is served on the main port. There is no generic "ca
 | Situation | Status | `type` suffix |
 |---|---|---|
 | Path, query or body fails OpenAPI validation | 400 | `invalid-request` (lists field paths and rule only, **never echoes values**) |
+| No route matches the path (raw path never echoed) | 404 | `not-found` |
+| Route exists, method does not (`Allow` header lists the methods) | 405 | `method-not-allowed` |
 | Body over size limit | 413 | `payload-too-large` |
 | Wrong `Content-Type` | 415 | `unsupported-media-type` |
 | Mapped SOAP Fault (from `faults:`) | as configured | as configured |

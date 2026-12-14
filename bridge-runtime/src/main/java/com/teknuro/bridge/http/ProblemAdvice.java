@@ -8,15 +8,19 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Maps every exception once to RFC 9457 problem+json (SPEC §5.3, §12). Bodies hold the type, a fixed title,
  * the status and the correlation id, plus field paths and rules for a 400: never payloads, fault strings,
- * hosts or exception messages. Spring's own 404/405 are servlet exceptions and keep their default handling.
+ * hosts or exception messages. Spring's own 404/405 are mapped too, so the main port never serves Boot's error body.
  */
 @RestControllerAdvice
 public class ProblemAdvice {
@@ -25,6 +29,17 @@ public class ProblemAdvice {
     ResponseEntity<Map<String, Object>> invalidRequest(InvalidRequestException e, HttpServletRequest request) {
         List<Map<String, String>> errors = e.violations().stream().map(v -> Map.of("path", v.path(), "rule", v.rule())).toList();
         return problem(BridgeError.INVALID_REQUEST, request, errors);
+    }
+
+    /** No route matched. The raw path is never echoed. */
+    @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
+    ResponseEntity<Map<String, Object>> notFound(Exception e, HttpServletRequest request) {
+        return problem(BridgeError.NOT_FOUND, request, null);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<Map<String, Object>> methodNotAllowed(HttpRequestMethodNotSupportedException e, HttpServletRequest request) {
+        return problem(BridgeError.METHOD_NOT_ALLOWED, request, null, e.getHeaders()); // Allow: the supported methods
     }
 
     @ExceptionHandler(UpstreamException.class)
@@ -49,6 +64,10 @@ public class ProblemAdvice {
     }
 
     private static ResponseEntity<Map<String, Object>> problem(BridgeError error, HttpServletRequest request, Object errors) {
+        return problem(error, request, errors, HttpHeaders.EMPTY);
+    }
+
+    private static ResponseEntity<Map<String, Object>> problem(BridgeError error, HttpServletRequest request, Object errors, HttpHeaders headers) {
         request.setAttribute(RequestLogFilter.OUTCOME, error.outcome());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("type", error.type());
@@ -56,6 +75,6 @@ public class ProblemAdvice {
         body.put("status", error.status());
         body.put("correlationId", request.getAttribute(CorrelationIdFilter.ATTRIBUTE));
         if (errors != null) body.put("errors", errors);
-        return ResponseEntity.status(error.status()).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(body);
+        return ResponseEntity.status(error.status()).headers(headers).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(body);
     }
 }

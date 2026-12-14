@@ -6,3 +6,7 @@ logging:
     # CXF logs every client fault at WARN with the full exception text, which can quote payload values
     # (T2 finding, SPEC §6). The bridge maps faults itself and logs only their type.
     org.apache.cxf.phase.PhaseInterceptorChain: "OFF"
+spring:
+  web:
+    resources:
+      add-mappings: false   # no static content: an unknown path is a 404 problem, not a match on /** (T13)

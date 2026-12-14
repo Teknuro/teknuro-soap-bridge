@@ -399,9 +399,9 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Description:** Unknown routes and wrong methods currently return Boot's default error body. Map them in `ProblemAdvice`, so every response from the main port is RFC 9457 with a correlation ID, and log them with an outcome.
 
 **Acceptance criteria:**
-- [ ] `GET /api/v1/unknown` → 404 `application/problem+json`, type `urn:teknuro:bridge:error:not-found`, `correlationId`, and the raw path not echoed. `DELETE /api/v1/persons/P000123` → 405 `method-not-allowed` with an `Allow: GET` header. WireMock sees 0 requests.
-- [ ] Both bodies validate against the published `Problem` schema (extends `SyntheticPersonRestContractIT`). The summary log line has `outcome` `invalid_request` and no `http.route`.
-- [ ] SPEC §5.3 and ADR-0008 list the two new types (Q12)
+- [x] `GET /api/v1/unknown` → 404 `application/problem+json`, type `urn:teknuro:bridge:error:not-found`, `correlationId`, and the raw path not echoed. `DELETE /api/v1/persons/P000123` → 405 `method-not-allowed` with an `Allow: GET` header. WireMock sees 0 requests.
+- [x] Both bodies validate against the published `Problem` schema (extends `SyntheticPersonRestContractIT`). The summary log line has `outcome` `invalid_request` and no `http.route`.
+- [x] SPEC §5.3 and ADR-0008 list the two new types (Q12)
 
 **Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=SyntheticPersonRestContractIT`
 **Dependencies:** none · **Scope:** S
