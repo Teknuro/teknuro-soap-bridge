@@ -2,6 +2,9 @@
 
 [![CI](https://github.com/Teknuro/teknuro-soap-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/Teknuro/teknuro-soap-bridge/actions/workflows/ci.yml)
 [![License: EUPL-1.2](https://img.shields.io/badge/license-EUPL--1.2-blue.svg)](LICENSE)
+![Java 25](https://img.shields.io/badge/Java-25-orange.svg)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6db33f.svg)
+![SOAP 1.1](https://img.shields.io/badge/SOAP-1.1%20doc%2Flit-555.svg)
 
 A stateless runtime that exposes one SOAP service as a small, validated REST/JSON API. You describe the service
 in a **connector bundle** (OpenAPI, WSDL/XSD, XSLT mappings and a short manifest); the runtime does the rest:
@@ -28,11 +31,22 @@ per process, and has no inbound authentication of its own (it is meant to sit be
 
 ## How it works
 
-```
-REST client ──► validate (OpenAPI 3.1) ──► request XSLT ──► XSD check ──► SOAP call ──────────► SOAP service
-                                                                          (CXF Dispatch, WSS4J,
-REST client ◄── JSON ◄── response XSLT ◄── XSD check ◄── safe XML parse ◄─  TLS/mTLS, deadline)
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/architecture.dark.png">
+  <img alt="Runtime architecture: a REST client goes through your ingress to the request validator, the XSLT mapper and the SOAP invoker, which calls the SOAP service with WS-Security over (m)TLS. The connector bundle feeds the validator and mapper; SecureXml parses and XSD-checks the response; telemetry receives logs and spans." src="docs/diagrams/architecture.light.png">
+</picture>
+
+One request, end to end:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/request-sequence.dark.png">
+  <img alt="Request sequence: REST client to BridgeController, which validates with RequestValidator, maps with XsltMapper, and calls the SOAP service through SoapInvoker; the response is safely parsed, XSD-checked and mapped back to JSON." src="docs/diagrams/request-sequence.light.png">
+</picture>
+
+Both diagrams are also available as interactive pages with guided views, path tracing and export:
+[architecture](docs/diagrams/architecture.html) and [request sequence](docs/diagrams/request-sequence.html)
+(download and open locally; GitHub shows HTML as source). Their sources are the `.json` files next to them,
+rendered with [Archify](https://github.com/tt-a1i/archify).
 
 - **Validation first.** Path, query and JSON body are checked against the connector's `openapi.yaml` before any
   mapping or SOAP call. Violations name the field and the rule, never the value.
@@ -135,6 +149,38 @@ secret file, never in a bundle or image.
 `http://` endpoints are accepted only for `localhost`, `127.0.0.1` or `host.docker.internal` under the `local` or
 `test` Spring profile; everything else must be `https://`.
 
+## Anatomy of a connector
+
+A connector is a folder of plain files on the classpath. This is the synthetic example:
+
+```text
+connector/synthetic-person/
+├── connector.yaml                       # id, WSDL service/port, endpointRef, operations, faults, timeouts
+├── openapi.yaml                         # the REST contract: requests are validated against it
+├── wsdl/person-service.wsdl             # loaded by CXF Dispatch (no generated stubs)
+├── xsd/person.xsd                       # validates both SOAP payloads
+└── xslt/
+    ├── get-person.request.xsl           # normalised request → SOAP body payload
+    ├── get-person.response.xsl          # SOAP body payload → JSON
+    ├── search-persons.request.xsl
+    └── search-persons.response.xsl
+```
+
+Each operation in `connector.yaml` ties these together:
+
+```yaml
+- id: get-person
+  http: { method: GET, path: "/api/v1/persons/{personId}" }
+  soapOperation: "{urn:teknuro:example:synthetic-person:v1}GetPerson"
+  request:  { xslt: xslt/get-person.request.xsl,  element: "{urn:teknuro:example:synthetic-person:v1}GetPersonRequest" }
+  response: { xslt: xslt/get-person.response.xsl, element: "{urn:teknuro:example:synthetic-person:v1}GetPersonResponse" }
+  faults:
+    - match: "{urn:teknuro:example:synthetic-person:v1}PersonNotFound"
+      status: 404
+      type: person-not-found
+  timeouts: { connectMs: 2000, receiveMs: 10000 }
+```
+
 To write your own connector, see [docs/connector-authoring.md](docs/connector-authoring.md).
 
 ## Error handling
@@ -149,6 +195,32 @@ Bodies never contain payloads, fault strings, stack traces, upstream hosts or cr
   "status": 504,
   "correlationId": "c0ffee00-0000-4000-8000-000000001234"
 }
+```
+
+Where in the pipeline each error comes from:
+
+```mermaid
+flowchart LR
+    req([HTTP request]) --> route{route?}
+    route -- no path --> e404[404 not-found]
+    route -- wrong method --> e405[405 method-not-allowed]
+    route --> body{body ok?}
+    body -- not JSON --> e415[415 unsupported-media-type]
+    body -- too large --> e413[413 payload-too-large]
+    body -- malformed, too deep --> e400
+    body --> oas{OpenAPI valid?}
+    oas -- no --> e400[400 invalid-request]
+    oas --> xslt{request XSLT valid?}
+    xslt -- no --> e500[500 mapping-error]
+    xslt --> call{SOAP call}
+    call -- deadline --> e504[504 upstream-timeout]
+    call -- refused, reset, TLS --> e502a[502 upstream-unavailable]
+    call -- fault --> fault{listed in faults:?}
+    fault -- yes --> emap[configured status]
+    fault -- no --> e502b[502 upstream-fault]
+    call --> resp{safe and XSD-valid?}
+    resp -- no --> e502c[502 upstream-invalid-response]
+    resp --> ok([200 JSON])
 ```
 
 | Status | `type` suffix | When |
