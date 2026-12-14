@@ -60,7 +60,7 @@ components:
       description: Optional. Generated when absent and always echoed in the response.
       schema:
         type: string
-        maxLength: 128
+        maxLength: 64
         pattern: '^[A-Za-z0-9._-]+$'
   headers:
     CorrelationId:

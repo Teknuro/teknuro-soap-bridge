@@ -1,6 +1,7 @@
 package com.teknuro.bridge.http;
 
 import com.teknuro.bridge.mapping.MappingException;
+import com.teknuro.bridge.observability.RequestLogFilter;
 import com.teknuro.bridge.soap.UpstreamException;
 import com.teknuro.bridge.validation.InvalidRequestException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -48,6 +49,7 @@ public class ProblemAdvice {
     }
 
     private static ResponseEntity<Map<String, Object>> problem(BridgeError error, HttpServletRequest request, Object errors) {
+        request.setAttribute(RequestLogFilter.OUTCOME, error.outcome());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("type", error.type());
         body.put("title", error.title());

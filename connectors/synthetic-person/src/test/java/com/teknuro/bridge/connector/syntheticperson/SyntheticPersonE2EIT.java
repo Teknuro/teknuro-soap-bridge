@@ -102,7 +102,7 @@ class SyntheticPersonE2EIT {
 
     @Test
     void absentOrInvalidCorrelationIdIsReplacedWithAUuid() throws Exception {
-        for (String inbound : new String[] {null, "bad id with spaces", "x".repeat(129)}) {
+        for (String inbound : new String[] {null, "bad id with spaces", "x".repeat(65)}) {
             wm.resetRequests();
             HttpResponse<String> response = get("/api/v1/persons/P000123", inbound);
 

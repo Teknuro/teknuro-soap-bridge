@@ -1,6 +1,7 @@
 package com.teknuro.bridge.http;
 
 import com.teknuro.bridge.BridgePipeline;
+import com.teknuro.bridge.observability.RequestLogFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.springframework.http.MediaType;
@@ -21,6 +22,7 @@ public final class BridgeController {
 
     public ResponseEntity<String> handle(
             @PathVariable Map<String, String> path, @RequestParam Map<String, String> query, HttpServletRequest request) {
+        request.setAttribute(RequestLogFilter.OPERATION, operationId);
         String correlationId = (String) request.getAttribute(CorrelationIdFilter.ATTRIBUTE);
         String json = pipeline.handle(operationId, path, query, correlationId);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(json);

@@ -350,12 +350,25 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 **Description:** Emit exactly one ECS JSON summary line per request with the SPEC §6 fields. Add `LogCanary` to testkit, which captures every appender's output, and prove the canary never appears.
 
 **Acceptance criteria:**
-- [ ] One request yields exactly one INFO line containing `correlationId`, `operation`, `http.route` (template), `http.status`, `outcome` and `durationMs`, and no raw path (§9.1-6)
-- [ ] `SyntheticPersonLogCanaryIT`: a canary in the request (path) and in the mock response body appears in no captured output, nor do the UsernameToken password or the token XML (success path; the other 4 paths are backlog)
-- [ ] `bridge.logging.payloads` defaults to false, and the payload-logging dependency stays banned (C11)
+- [x] One request yields exactly one INFO line containing `correlationId`, `operation`, `http.route` (template), `http.status`, `outcome` and `durationMs`, and no raw path (§9.1-6)
+- [x] `SyntheticPersonLogCanaryIT`: a canary in the request (path) and in the mock response body appears in no captured output, nor do the UsernameToken password or the token XML (success path; the other 4 paths are backlog)
+- [x] `bridge.logging.payloads` defaults to false, and the payload-logging dependency stays banned (C11)
+
+**Findings:**
+- **Summary line:** `RequestLogFilter` writes it through Boot's built-in ECS structured logging (`logging.structured.format.console: ecs`). Dotted keys come out nested:
+  `{"message":"request completed","correlationId":…,"connector":"synthetic-person","http":{"method":"GET","status":200,"route":"/api/v1/persons/{personId}"},"outcome":"success","durationMs":166,"operation":"get-person",…}`
+  - `correlationId` comes from the MDC: the log filter runs inside `CorrelationIdFilter`, and both are ordered explicitly.
+  - The route is Spring's matched-pattern attribute, so the raw path is never used.
+  - The outcome comes from `BridgeError` via `ProblemAdvice`, or `success`/`error` from the status.
+- **`SyntheticPersonLogCanaryIT`:** a path canary (a valid personId) and a body canary (the mock's `givenName`) both go through the pipeline: the response contains the body canary. Neither appears in the captured stdout/stderr, and nor do the password, `UsernameToken`, `wsse:` or `Envelope`. Exactly one summary line, with all the fields checked.
+- **No `LogCanary` class in testkit:** Boot's `OutputCaptureExtension` already captures every console appender, including CXF's JUL output, which Boot bridges to SLF4J.
+- **Mutation-checked:** logging the raw path or the response JSON trips the canary assertions, and running the log filter outside the correlation filter loses `correlationId`. My first order mutation (`HIGHEST_PRECEDENCE - 1`) overflowed to the lowest precedence and changed nothing; redone as a real swap.
+- **`bridge.logging.payloads`:** no flag was added. The bridge has no code that logs payloads, so a flag would be dead config. "Default false" holds by absence, which is stronger: SPEC §15 #4's proposed default is "no opt-in in the MVP". C11 (the enforcer banning `cxf-rt-features-logging`) runs in every build, and FloorGuard flags any `payloads: true`.
+- **Fixed a T10 slip:** SPEC §6 limits an inbound correlation ID to 64 characters, but the filter and `openapi.yaml` allowed 128. Both are now 64, and the E2E "too long" case uses 65.
+- **Not in the slice (backlog):** `traceId`/`spanId` (needs the OpenTelemetry starter), `upstreamDurationMs`, the `bridge.soap.calls` metric, and the 4 other canary paths (C12 MVP minimum 5).
 
 **Verification:**
-- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test=SyntheticPersonLogCanaryIT`
+- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test=SyntheticPersonLogCanaryIT -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false`
 
 **Dependencies:** T10 · **Scope:** M
 **Files:** `bridge-runtime/.../observability/RequestLogFilter.java`, `bridge-runtime/src/main/resources/application.yaml`, `bridge-testkit/.../LogCanary.java`, `connectors/synthetic-person/src/test/java/.../SyntheticPersonLogCanaryIT.java`

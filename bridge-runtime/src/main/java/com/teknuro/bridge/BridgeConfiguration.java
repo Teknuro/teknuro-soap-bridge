@@ -5,13 +5,16 @@ import com.teknuro.bridge.connector.ConnectorBundle;
 import com.teknuro.bridge.connector.ConnectorBundleLoader;
 import com.teknuro.bridge.http.CorrelationIdFilter;
 import com.teknuro.bridge.http.OperationRouter;
+import com.teknuro.bridge.observability.RequestLogFilter;
 import com.teknuro.bridge.soap.SoapInvoker;
 import com.teknuro.bridge.soap.WsSecurityCredentials;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -43,8 +46,18 @@ public class BridgeConfiguration {
         return new OperationRouter(mapping, bundle.manifest(), pipeline);
     }
 
+    /** Outermost: every log line of the request, including the summary, carries the correlation id. */
     @Bean
-    CorrelationIdFilter correlationIdFilter() {
-        return new CorrelationIdFilter();
+    FilterRegistrationBean<CorrelationIdFilter> correlationIdFilter() {
+        var registration = new FilterRegistrationBean<>(new CorrelationIdFilter());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        return registration;
+    }
+
+    @Bean
+    FilterRegistrationBean<RequestLogFilter> requestLogFilter(ConnectorBundle bundle) {
+        var registration = new FilterRegistrationBean<>(new RequestLogFilter(bundle.manifest().id()));
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        return registration;
     }
 }
