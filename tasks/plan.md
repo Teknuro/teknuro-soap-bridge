@@ -108,14 +108,14 @@ Slice (T0–T12) ── done
 - [x] T16: Log canary on the fault, timeout, invalid-request and invalid-response paths (A11)
 - [x] T16b: contract tests for the 500 problem bodies (added at Checkpoint D)
 
-#### Checkpoint D: Error paths complete (gate green, every §5.3 status contract-tested incl. T16b; awaiting review)
+#### Checkpoint D: Error paths complete (approved 2026-12-14)
 
 #### Phase 5: Inputs and transport
 - [x] T17: Request bodies: size 413, `Content-Type` 415, JSON depth/strings, unknown properties (A8)
 - [x] T18: Second synthetic operation with a body, zero `bridge-runtime` diff (A15)
 - [x] T19: TLS and mTLS to the upstream (A10)
 
-#### Checkpoint E: Inputs and transport hardened (gate green, A8/A10/A15 mapped; awaiting review)
+#### Checkpoint E: Inputs and transport hardened (approved 2026-12-14)
 
 #### Phase 6: Operations
 - [x] T20: Actuator on port 8081: liveness, readiness, info (A12)
@@ -124,7 +124,7 @@ Slice (T0–T12) ── done
 - [x] T23: MVP close-out: remaining ADRs, connector-authoring doc, A1–A15 map, `Current phase: mvp` (A14) *(added: A14)*
 - [x] T24: SOAP requests over ~4 KB fail with 502 (chunked bodies); found in the MVP review
 
-#### Checkpoint F: MVP complete (gates green, A1–A15 mapped; awaiting review)
+#### Checkpoint F: MVP complete (approved 2026-12-14)
 
 Not planned unless you ask: a CI workflow (SPEC §15 #10, CI platform undecided); A7's "each attack also as an upstream response" (`XmlSecurityIT`). C4 is already met by `XmlSecurityTest`, and T9 covers depth through CXF. Tell me if you want either as a task.
 

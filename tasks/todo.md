@@ -464,7 +464,7 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 ### Checkpoint D: Error paths complete
 - [x] `scripts/check.sh task` green. `FaultMappingIT`, `UpstreamFailureIT` and `LogCanaryIT` are at their MVP minimums (still `Current phase: slice`). *2026-12-14: passed, 125 tests; FaultMappingIT 3/2, UpstreamFailureIT 6/4, LogCanaryIT 5/5.*
 - [x] Every error status in SPEC §5.3 that exists so far has a contract-tested problem body. *Closed by T16b: both 500 types now tested over HTTP (map below).*
-- [ ] Human review
+- [x] Human review *(approved 2026-12-14)*
 
 **SPEC §5.3 → contract test** (each body validated against the published `Problem` schema unless marked):
 
@@ -539,7 +539,7 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 
 ### Checkpoint E: Inputs and transport hardened
 - [x] `scripts/check.sh task` green. A8, A10 and A15 (if Q7 = yes) each map to a passing test. *2026-12-14: passed, 164 tests, floor guard clean; map below.*
-- [ ] Human review
+- [x] Human review *(approved 2026-12-14)*
 
 | SPEC §9.2 | Evidence (all passing in the 2026-12-14 run) |
 |---|---|
@@ -656,4 +656,4 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 ### Checkpoint F: MVP complete
 - [x] SPEC §9.2 A1–A15 each proven (map in T23) *(A7 partial: per-attack upstream test not built, see map)*
 - [x] `scripts/check.sh full` green under `Current phase: mvp`, from a fresh clone *(2026-12-14: full passed in the repo with host ports 18080/18081; the fresh clone passed `clean verify`)*
-- [ ] Human review
+- [x] Human review *(approved 2026-12-14)*
