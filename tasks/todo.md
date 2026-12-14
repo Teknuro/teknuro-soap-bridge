@@ -135,10 +135,10 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Files:** `bridge-runtime/pom.xml` (Saxon-HE), `.../spike/SaxonSpikeTest.java`, `src/test/resources/spike/*.xsl`
 
 ### Checkpoint A: Go/no-go on the stack
-- [ ] `./mvnw -B -ntp clean verify` green, and all four spike tests kept
-- [ ] ADR-0001 (stack, incl. Boot 4.2 vs 4.1 result), ADR-0002 (Dispatch PAYLOAD, T2 evidence), ADR-0003 (Saxon mapping and lockdown, T4), ADR-0009 (conduit, T3), each with official-doc sources and spike test names
-- [ ] SPEC §3/§14 updated with whatever the spikes disproved
-- [ ] **Human review: go, or adjust the plan before Phase 2**
+- [x] `./mvnw -B -ntp clean verify` green (27 tests), and all four spike tests kept
+- [x] ADR-0001 (stack, incl. Boot 4.2 vs 4.1 result), ADR-0002 (Dispatch PAYLOAD, T2 evidence), ADR-0003 (Saxon mapping and lockdown, T4), ADR-0009 (conduit, T3), each with official-doc sources and spike test names
+- [x] SPEC §3/§14 updated with whatever the spikes disproved; §12 `fromTransportFailure` maps on `getCause()`; A6 includes the overall deadline
+- [x] **Human review: go** (2026-12-14). Open question 5 → option (a), overall deadline. OpenSAML excluded from `cxf-rt-ws-security` (`CxfBootSpikeIT.openSamlIsNotOnTheClasspath`, 23 jars removed)
 
 ---
 
@@ -149,7 +149,7 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 
 **Acceptance criteria:**
 - [ ] `SecureXml` exposes the hardened DOM/StAX parsing, a `SchemaFactory` limited to bundle resources, and the locked-down Saxon `Processor` (lockdown from T4). No XML factory is created elsewhere in `src/main` (FloorGuard C9 clean).
-- [ ] The Processor applies all five T4 lockdown settings, and the T4 attack cases (doc/unparsed-text/collection/import from file and http, result-document, xsl:evaluate, environment variables) move from `SaxonSpikeTest` into `XmlSecurityTest` against `SecureXml`'s Processor
+- [ ] The Processor applies all five T4 lockdown settings, and the T4 attack cases (doc/unparsed-text/collection/import from file and http, result-document, xsl:evaluate, environment variables) move from `SaxonSpikeTest` into `XmlSecurityTest` against `SecureXml`'s Processor. A test also asserts each of the five settings is set, because removing one of a pair fails no attack case (ADR-0003)
 - [ ] `XmlSecurityTest`: XXE file, XXE http, parameter-entity XXE, billion laughs, quadratic blowup, DOCTYPE, depth > 64, oversized (> 5 MiB), XInclude are each rejected in < 2 s with no file read and 0 requests to a canary server (≥ 9 cases)
 - [ ] CXF StAX limits from SPEC §7.1 are set as bus properties (asserted in a unit test)
 
@@ -210,6 +210,7 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 - [ ] `SyntheticPersonSoapContractIT` (WireMock, synthetic WSDL): the outbound payload is XSD-valid and carries the UsernameToken, SOAPAction and correlation header; the response payload is XSD-validated and returned as a `Source` (≥ 1 case, C4)
 - [ ] An XSD-invalid upstream response raises a typed `UpstreamInvalidResponse` (it will map to 502), and the exception message holds no payload text
 - [ ] Credentials come only from config; a test asserts the password never appears in the exception text or `toString()`
+- [ ] Overall deadline (ADR-0009): a WireMock upstream trickling its body under `receiveMs` per chunk but past `connectMs + receiveMs` in total fails with a typed `UpstreamTimeout` (→ 504) within the deadline + 1 s, and cancelling releases the connection (WireMock sees exactly one request; a follow-up call succeeds)
 - [ ] CXF's `PhaseInterceptorChain` fault logging can't leak payloads (T2 finding): its logger is turned off in `application.yaml` (or faults are logged without the message), and a test sends a schema-invalid outbound payload with a canary value and asserts the canary is absent from all captured log output
 
 **Verification:**

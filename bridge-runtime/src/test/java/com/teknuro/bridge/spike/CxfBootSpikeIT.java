@@ -75,4 +75,20 @@ class CxfBootSpikeIT {
 
         assertThat(interceptor.getProperties()).containsEntry("action", "UsernameToken");
     }
+
+    /** Checkpoint A decision: UsernameToken needs no SAML, so OpenSAML is excluded from cxf-rt-ws-security. */
+    @Test
+    void openSamlIsNotOnTheClasspath() {
+        assertThat(isPresent("org.opensaml.core.config.InitializationService")).isFalse();
+        assertThat(isPresent("net.shibboleth.shared.component.InitializableComponent")).isFalse();
+    }
+
+    private static boolean isPresent(String className) {
+        try {
+            Class.forName(className, false, CxfBootSpikeIT.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
 }

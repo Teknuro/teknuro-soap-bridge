@@ -32,6 +32,13 @@
         <dependency>
             <groupId>org.apache.cxf</groupId>
             <artifactId>cxf-rt-ws-security</artifactId>
+            <!-- UsernameToken only (ADR-0007): no SAML, so drop OpenSAML/Shibboleth (Checkpoint A, ADR-0001). -->
+            <exclusions>
+                <exclusion>
+                    <groupId>org.opensaml</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <dependency>

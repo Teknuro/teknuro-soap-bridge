@@ -69,16 +69,16 @@ The first vertical slice in §9.1 runs green in CI against the local mock SOAP s
 
 ## 3. Verified technology choices
 
-Checked against official sources on 2026-12-11. "Unconfirmed" means the official docs don't state it, so a spike test must prove it (§10 spikes, §14 risks).
+Checked against official sources on 2026-12-11. Everything the docs left unconfirmed was proven by the spikes (T1–T4) and recorded at Checkpoint A on 2026-12-14 (ADR-0001, 0002, 0003, 0009).
 
 | Component | Version | Notes and source |
 |---|---|---|
 | Java | **25 LTS** (Temurin) | Newest LTS. JDK 27 is GA but not LTS. adoptium.net/support |
 | Spring Boot | **4.2.x** (4.2.0 GA 2026-11-19) | Java 17–27, Spring Framework 7.1, Jackson 3, Tomcat 11. docs.spring.io/spring-boot/system-requirements.html |
-| Apache CXF | **4.2.5** (2026-12-10, includes CVE fixes) | The 4.2 line targets Spring 7 and Jakarta EE 11, with a Java 17 baseline. cxf.apache.org/download.html. **Unconfirmed:** tested against Boot 4.2. The 4.2.5 parent POM builds against Boot 4.1.3. |
+| Apache CXF | **4.2.5** (2026-12-10, includes CVE fixes) | The 4.2 line targets Spring 7 and Jakarta EE 11, with a Java 17 baseline. cxf.apache.org/download.html. The 4.2.5 parent POM builds against Boot 4.1.3, but **confirmed on Boot 4.2.0 / Spring 7.1.0** by `CxfBootSpikeIT` (ADR-0001). |
 | CXF modules | `cxf-rt-frontend-jaxws`, `cxf-rt-transports-http`, `cxf-rt-ws-security` | Client only. We host no SOAP endpoint, so we don't use the `cxf-spring-boot-starter-jaxws` starter, which would pull in the CXF servlet. |
-| WSS4J | 4.0.3 (managed by CXF 4.2.5) | cxf-parent-4.2.5.pom |
-| Saxon | **Saxon-HE 13.1** (MPL 2.0) | XSLT 3.0 basic, XPath 3.1 maps/arrays/JSON and higher-order functions are all in HE. Streaming and schema-awareness are EE only and **not needed**. saxonica.com/html/products/feature-matrix-13.html. **Unconfirmed by name:** `json-to-xml`/`xml-to-json`, so unit tests cover them. |
+| WSS4J | 4.0.3 (managed by CXF 4.2.5) | cxf-parent-4.2.5.pom. **OpenSAML is excluded** (`org.opensaml:*`): UsernameToken needs no SAML (ADR-0001). |
+| Saxon | **Saxon-HE 13.1** (MPL 2.0) | XSLT 3.0 basic, XPath 3.1 maps/arrays/JSON and higher-order functions are all in HE. Streaming and schema-awareness are EE only and **not needed**. saxonica.com/html/products/feature-matrix-13.html. `json-to-xml`/`xml-to-json` aren't named there but are **confirmed on HE** by `SaxonSpikeTest`, along with the lockdown (ADR-0003). |
 | Observability | Actuator, `micrometer-registry-prometheus`, `spring-boot-starter-opentelemetry` (new in Boot 4.0) | Built-in structured logging (`ecs`). docs.spring.io/spring-boot/reference/actuator/* |
 | Mock SOAP | WireMock **3.13.2** (stable; 4.x is beta) | Plain HTTP stubs with XML matching. wiremock.org |
 | Build | Maven 3.9+ (Maven Wrapper committed) | CXF 4.2 requires Maven 3.9+. |
@@ -131,13 +131,13 @@ Dependencies point one way: connectors → runtime. The runtime never imports co
 |---|---|---|
 | ADR-0001 | Java 25 LTS, Spring Boot 4.2.x, CXF 4.2.5, Saxon-HE 13.1, Maven | Decided (user, 2026-12-11) |
 | ADR-0002 | CXF `Dispatch<Source>` in **PAYLOAD** mode instead of `wsdl2java` stubs, so the runtime stays generic and XSLT owns the mapping | Decided (user) |
-| ADR-0003 | XSLT 3.0 mappings using `json-to-xml()` / `xml-to-json()` on Saxon-HE. Stylesheets come only from the connector bundle on the classpath. | Proposed |
+| ADR-0003 | XSLT 3.0 mappings using `json-to-xml()` / `xml-to-json()` on Saxon-HE, with a five-setting lockdown. Stylesheets come only from the connector bundle on the classpath. | Accepted (Checkpoint A) |
 | ADR-0004 | Contract-first OpenAPI per connector. Requests are validated against it at runtime and responses in tests. | Proposed (validator library is open, see §15) |
 | ADR-0005 | Each connector is its own Maven module, added to the image as a separate layer | Decided (user) |
 | ADR-0006 | One hardened XML parser factory used for every XML parse | Proposed |
 | ADR-0007 | WS-Security limited to UsernameToken via WSS4J | Decided (user) |
 | ADR-0008 | Error model: RFC 9457 `application/problem+json` and the status mapping in §5.3 | Proposed |
-| ADR-0009 | HTTP conduit: `java.net.http` (CXF default) vs URLConnection, decided by the timeout spike | Pending spike |
+| ADR-0009 | HTTP conduit: keep the `java.net.http` default, map failures on the first cause, one overall deadline per call | Accepted (Checkpoint A) |
 | ADR-0010 | Observability: ECS JSON logs, OpenTelemetry tracing, Prometheus metrics | Proposed |
 
 ADRs go in `docs/adr/NNNN-title.md` (Context, Decision, Consequences, Sources).
@@ -428,7 +428,7 @@ Given the synthetic connector and WireMock running locally:
 | A3 | OpenAPI file lints clean. Every 200/4xx/5xx body produced in tests validates against it. | Contract tests |
 | A4 | Every outbound request and every mock response in tests validates against the connector XSD. The WSDL parses with CXF. | WSDL/XSD tests |
 | A5 | Mapped fault → configured status. Unmapped fault → 502. Fault string never appears in the response or logs. | Fault tests |
-| A6 | Receive timeout → 504 within `receiveMs + 1s`. Connect refused → 502. Connection reset or empty response → 502. No retry happens: WireMock sees exactly one request. | Timeout and failure tests |
+| A6 | Receive timeout → 504 within `receiveMs + 1s`. A trickling upstream is cut off by the overall deadline → 504 within `connectMs + receiveMs + 1s` (ADR-0009). Connect refused → 502. Connection reset or empty response → 502. No retry happens: WireMock sees exactly one request. | Timeout and failure tests |
 | A7 | XML attacks are rejected without file or network access or memory blow-up: XXE (file and http), parameter-entity XXE, billion laughs, quadratic blowup, any DOCTYPE, depth > limit, oversized response, XInclude. Each is checked in an upstream response **and** against our own parser factory. | XML security tests |
 | A8 | Request body > limit → 413. JSON depth > limit → 400. | Input limit tests |
 | A9 | No config path lets a caller change the destination. A non-allowlisted endpoint config fails startup. A redirect from the upstream is not followed. | Allowlist tests |
@@ -502,14 +502,16 @@ trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 teknuro-soap
 - Formatting: Spotless with google-java-format (proposed; a new build plugin needs approval).
 
 ```java
-/** Maps a transport failure to the bridge error model. Never carries upstream content. */
-static BridgeError fromTransportFailure(Throwable failure) {
-    return switch (rootCause(failure)) {
-        case HttpTimeoutException e   -> BridgeError.UPSTREAM_TIMEOUT;      // 504
-        case SocketTimeoutException e -> BridgeError.UPSTREAM_TIMEOUT;      // 504
-        case ConnectException e       -> BridgeError.UPSTREAM_UNAVAILABLE;  // 502
-        case SSLException e           -> BridgeError.UPSTREAM_UNAVAILABLE;  // 502
-        default                       -> BridgeError.INTERNAL;              // 500
+/**
+ * Maps a transport failure to the bridge error model. Never carries upstream content.
+ * Matches the FIRST cause: the root cause differs per conduit (ADR-0009).
+ */
+static BridgeError fromTransportFailure(WebServiceException failure) {
+    return switch (failure.getCause()) {
+        case HttpTimeoutException e -> BridgeError.UPSTREAM_TIMEOUT;      // 504
+        case ConnectException e     -> BridgeError.UPSTREAM_UNAVAILABLE;  // 502
+        case IOException e          -> BridgeError.UPSTREAM_UNAVAILABLE;  // 502: reset, empty response, TLS
+        case null, default          -> BridgeError.INTERNAL;              // 500
     };
 }
 ```
@@ -551,9 +553,12 @@ static BridgeError fromTransportFailure(Throwable failure) {
 
 | Risk | Mitigation |
 |---|---|
-| CXF 4.2.5 isn't confirmed against Boot 4.2 or Spring 7.1 | Spike 1 is the first task. Fall back to the Boot version CXF builds against (4.1.x) via an ADR if it fails. |
-| `Dispatch<Source>` with WSS4J and schema validation isn't explicitly documented | Spike 2. Set `MessageContext.WSDL_OPERATION` per call. Use the thread-local request context (`thread.local.request.context=true`), because a shared Dispatch serves concurrent requests. |
-| `java.net.http` conduit timeout gaps (documented by CXF) | Spike 3. If ReceiveTimeout isn't honoured, set `force.urlconnection.http.conduit=true` (ADR-0009). |
+| ~~CXF 4.2.5 isn't confirmed against Boot 4.2 or Spring 7.1~~ | **Closed by T1:** works on Boot 4.2.0 / Spring 7.1.0. `CxfBootSpikeIT` stays as a regression test (ADR-0001). |
+| ~~`Dispatch<Source>` with WSS4J and schema validation isn't explicitly documented~~ | **Closed by T2:** all of it works. Switch on `thread.local.request.context` **after** the shared settings (ADR-0002). |
+| CXF's `PhaseInterceptorChain` logs client faults at WARN, and outbound schema-validation faults include the payload value (found in T2) | T9 turns that logger off and proves it with a log-canary test (C12). |
+| ~~`java.net.http` conduit timeout gaps (documented by CXF)~~ | **Disproved by T3:** ReceiveTimeout is honoured; keep the default conduit (ADR-0009). |
+| ReceiveTimeout only limits read inactivity, so a trickling upstream can hold a request open (found in T3) | `SoapInvoker` enforces one overall deadline per call, `connectMs + receiveMs` → 504, with a test in T9 (ADR-0009). |
+| A Saxon lockdown setting gets dropped in a refactor (T4 showed each guards a different attack) | All five settings live in `SecureXml`. `XmlSecurityTest` covers every attack they stop, and a test asserts all five are set (T5, ADR-0003). |
 | Saxon/CXF DTD and XXE defaults aren't documented | Pre-parse with `SecureXml`. The attack corpus proves the behaviour. |
 | The synthetic connector hides real-world WSDL quirks: multiple parts, RPC/encoded, MTOM, SOAP 1.2 faults | Stated as a non-claim. Re-run the spec review when the pilot WSDL arrives. |
 

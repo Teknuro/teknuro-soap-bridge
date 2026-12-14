@@ -102,6 +102,6 @@ Fault mapping (A5) · upstream timeout/refused/reset/empty (A6) · input limits 
 2. **OpenAPI request validator** (SPEC §15 #5): needed by T11.
 3. **UsernameToken PasswordText + Timestamp, and SOAP 1.1:** the spikes and slice use these defaults unless you say otherwise (SPEC §15 #2, #3).
 4. **Resolved 2026-12-11: initial commit on `main`.** ~~First commit.~~ OK to commit SPEC.md, CONSTRAINTS.md, CLAUDE.md and `scripts/` as the initial commit on a new `main` branch (the repo is on `master` with no commits)? FloorGuard needs a base.
-5. **Total request deadline (new, from T3).** CXF's ReceiveTimeout only limits *inactivity*, so an upstream trickling bytes under `receiveMs` apart can keep a request open indefinitely. Options:
+5. **Resolved 2026-12-14: option (a)**, recorded in ADR-0009 and the T9 acceptance criteria. ~~Total request deadline (new, from T3).~~ CXF's ReceiveTimeout only limits *inactivity*, so an upstream trickling bytes under `receiveMs` apart can keep a request open indefinitely. Options:
    - **(a) Recommended:** `SoapInvoker` enforces one overall deadline per call (`connectMs + receiveMs`, or a new `deadlineMs`) by running `dispatch.invokeAsync` and waiting with a timeout, then cancelling. Over the limit → 504 `upstream-timeout`. One test in T9.
    - (b) Accept inactivity-only for the MVP and reword SPEC A6 to say so.
