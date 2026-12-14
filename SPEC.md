@@ -579,7 +579,7 @@ static BridgeError fromTransportFailure(WebServiceException failure) {
 6. **Limits.** Request body 256 KiB, JSON depth 32, XML depth 64, upstream response 5 MiB, timeouts 2 s connect / 10 s receive. Acceptable?
 7. **Resolved 2026-12-14: both, configurable (Q10, T21).** ~~Trace propagation.~~ W3C `traceparent` plus `X-Correlation-ID`; `bridge.tracing.propagate-upstream=false` sends only the correlation id (ADR-0010).
 8. **Resolved 2026-12-14: yes (T19).** ~~Test certificates for TLS and mTLS tests.~~ Generated at test time with `keytool` by the testkit's `TestCertificates`, in a temp directory; nothing committed, no new dependency.
-9. **Base image and registry.** `eclipse-temurin:25-jre` or distroless Java 25? Where are images pushed?
+9. **Base image resolved 2026-12-14: `eclipse-temurin:25-jre` (Q11, T22).** ~~Base image and registry.~~ The run stage applies Ubuntu security updates at build time (`apt-get upgrade`, no new packages) so fixed CVEs don't ship before Temurin rebuilds (C16). *Still open:* where images are pushed.
 10. **CI platform.** GitHub Actions, or something else?
 11. **Second operation.** Should the synthetic connector get a second operation (for example `FindPersons`) to prove multi-operation routing, or stay at one until the pilot?
 12. **CONSTRAINTS.md.** The earlier constraints interview was answered for Node/TypeScript before the stack became Java. It needs re-running for Maven, Surefire/Failsafe, gitleaks, Trivy and OpenAPI lint.

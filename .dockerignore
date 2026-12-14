@@ -1,0 +1,11 @@
+# Build context: sources and the Maven wrapper only. Never key material, local config or build output.
+**/target/
+.git/
+.claude/
+.java-home
+**/*.jks
+**/*.p12
+**/*.pem
+**/*.key
+**/.env
+**/.env.*

@@ -22,6 +22,8 @@ cleanup() { docker compose down -v --remove-orphans >/dev/null 2>&1; }
 trap cleanup EXIT
 
 [[ -f compose.yaml ]] || { echo "smoke: no compose.yaml" >&2; exit 2; }
+# A throwaway WS-Security password per run: the mock ignores it, and nothing secret is committed.
+export BRIDGE_WS_SECURITY_PASSWORD="${BRIDGE_WS_SECURITY_PASSWORD:-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')}"
 
 docker compose up -d --build
 

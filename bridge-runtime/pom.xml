@@ -83,4 +83,28 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- T22, ADR-0005: an extra executable jar (classifier exec) with PropertiesLauncher, so the image adds the
+                 connector jar from loader.path=/app/connectors. The plain jar stays what connectors compile against. -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>repackage</id>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>exec</classifier>
+                            <layout>ZIP</layout>
+                            <mainClass>com.teknuro.bridge.BridgeApplication</mainClass>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

@@ -590,15 +590,23 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 - **Config:** fake credentials come from environment variables, with nothing secret committed.
 
 **Acceptance criteria:**
-- [ ] `scripts/smoke.sh` passes: non-root, readiness UP, and `GET /api/v1/persons/P000123` → 200 against the mock (C17)
-- [ ] `trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1` is clean (C16). Any exception goes in CONSTRAINTS with ≤ 90 days.
-- [ ] `trivy fs` misconfig on the Dockerfile and compose file is clean (C15)
-- [ ] A test asserts the WireMock mapping body equals the golden `soap-response.xml` in an envelope, so there's one source of truth
-- [ ] `scripts/check.sh full` passes end to end (C5, C7, C14–C17)
+- [x] `scripts/smoke.sh` passes: non-root, readiness UP, and `GET /api/v1/persons/P000123` → 200 against the mock (C17)
+- [x] `trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1` is clean (C16). Any exception goes in CONSTRAINTS with ≤ 90 days.
+- [x] `trivy fs` misconfig on the Dockerfile and compose file is clean (C15)
+- [x] A test asserts the WireMock mapping body equals the golden `soap-response.xml` in an envelope, so there's one source of truth
+- [x] `scripts/check.sh full` passes end to end (C5, C7, C14–C17)
 
 **Verification:** `scripts/check.sh full`
 **Dependencies:** T20 (readiness), Q11 · **Scope:** M–L
 **Files:** `Dockerfile`, `.dockerignore`, `compose.yaml`, `bridge-runtime/pom.xml` (repackage, `PropertiesLauncher`), `connectors/synthetic-person/src/test/resources/wiremock/**`, `scripts/smoke.sh` (only if the env names change)
+
+**Done 2026-12-14, notes:**
+- Build stage installs `unzip` only: without it the Maven Wrapper falls back to the `.tar.gz` and fails the pinned `.zip` SHA-256.
+- Run stage runs `apt-get upgrade`: the newest `eclipse-temurin:25-jre` (2026-12-02) still had glibc `2.43-2ubuntu2.7` (HIGH, fixed in `.8`). Image scan is clean after it, with no exception.
+- The build stage runs `./mvnw package` (unit tests run; ITs stay in `check.sh`); the floor forbids `-DskipTests`.
+- Host ports are `BRIDGE_HTTP_PORT`/`BRIDGE_MGMT_PORT` (default 8080/8081): on this machine 8080 was taken by another container, so `check.sh full` ran with 18080/18081 and matching `BASE_URL`/`MGMT_URL`.
+- Trivy has no compose scanner; the compose hardening (`read_only`, `cap_drop: ALL`, `no-new-privileges`, tmpfs `/tmp`) is exercised by the smoke run instead.
+- `scripts/smoke.sh` now exports a random `BRIDGE_WS_SECURITY_PASSWORD` per run; compose requires it, so nothing secret is committed.
 
 ### T23: MVP close-out (A14) *(added: A14 needs it)*
 **Description:** Write the remaining ADRs: 0005 (connector per module and image layer), 0006 (one hardened XML factory) and 0007 (UsernameToken only). Write `docs/connector-authoring.md` (bundle layout, manifest fields, XSLT input/output contract, goldens, tests, synthetic label rules), plus a short root `README.md`. Fix SPEC §4.2 (testkit doesn't depend on the runtime; T7 finding). Map A1–A15 to passing tests. Move CONSTRAINTS to `Current phase: mvp`.

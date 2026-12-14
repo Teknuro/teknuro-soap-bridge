@@ -1,0 +1,22 @@
+{
+  "metadata": {
+    "label": "SYNTHETIC EXAMPLE – not derived from any real system",
+    "source": "golden/search-persons/found/soap-response.xml"
+  },
+  "request": {
+    "method": "POST",
+    "url": "/soap/person",
+    "headers": {
+      "SOAPAction": {
+        "contains": "#FindPersons"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/xml; charset=UTF-8"
+    },
+    "body": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><p:FindPersonsResponse xmlns:p=\"urn:teknuro:example:synthetic-person:v1\"><p:person><p:personId>P000123</p:personId><p:givenName>Ada</p:givenName><p:familyName>Example</p:familyName><p:dateOfBirth>1990-01-31</p:dateOfBirth><p:email>ada@example.invalid</p:email></p:person><p:person><p:personId>P000124</p:personId><p:givenName>Bo</p:givenName><p:familyName>Example</p:familyName><p:dateOfBirth>1990-01-31</p:dateOfBirth></p:person></p:FindPersonsResponse></soap:Body></soap:Envelope>"
+  }
+}
