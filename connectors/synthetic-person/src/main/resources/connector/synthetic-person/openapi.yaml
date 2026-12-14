@@ -1,0 +1,139 @@
+# SYNTHETIC EXAMPLE – not derived from any real system
+openapi: 3.1.0
+info:
+  title: Synthetic Person API
+  version: 1.0.0
+  summary: SYNTHETIC EXAMPLE – not derived from any real system
+  description: |
+    **SYNTHETIC EXAMPLE – not derived from any real system.**
+    REST facade for the synthetic GetPerson SOAP operation, served by the Teknuro SOAP Bridge (SPEC §5.2).
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Teknuro-Proprietary
+servers:
+  - url: /
+    description: Relative to wherever the bridge is deployed
+# No inbound authentication in the MVP: the bridge runs behind the client's ingress (SPEC §5.5).
+security: []
+tags:
+  - name: persons
+    description: Synthetic person lookups
+paths:
+  /api/v1/persons/{personId}:
+    get:
+      operationId: getPerson
+      summary: Get a person by id
+      tags: [persons]
+      parameters:
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/PersonId'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: The person
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '504':
+          $ref: '#/components/responses/Problem'
+components:
+  parameters:
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      description: Optional. Generated when absent and always echoed in the response.
+      schema:
+        type: string
+        maxLength: 128
+        pattern: '^[A-Za-z0-9._-]+$'
+  headers:
+    CorrelationId:
+      description: The request's correlation id.
+      schema:
+        type: string
+  responses:
+    Problem:
+      description: RFC 9457 problem details (SPEC §5.3). Never contains payloads, fault strings or upstream addresses.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    PersonId:
+      type: string
+      pattern: '^P[0-9]{6}$'
+      examples: [P000123]
+    Person:
+      type: object
+      additionalProperties: false
+      required: [personId, givenName, familyName, dateOfBirth]
+      properties:
+        personId:
+          $ref: '#/components/schemas/PersonId'
+        givenName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        familyName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        dateOfBirth:
+          type: string
+          format: date
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      examples:
+        - personId: P000123
+          givenName: Ada
+          familyName: Example
+          dateOfBirth: '1990-01-31'
+          email: ada@example.invalid
+    Problem:
+      type: object
+      required: [type, title, status, correlationId]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        correlationId:
+          type: string
+        errors:
+          description: For 400 only. Field paths and the rule that failed; values are never echoed.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, rule]
+            properties:
+              path:
+                type: string
+              rule:
+                type: string

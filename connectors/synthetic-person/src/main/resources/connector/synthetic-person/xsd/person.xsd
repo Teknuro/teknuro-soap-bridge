@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC EXAMPLE – not derived from any real system -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:p="urn:teknuro:example:synthetic-person:v1"
+           targetNamespace="urn:teknuro:example:synthetic-person:v1"
+           elementFormDefault="qualified">
+
+  <xs:simpleType name="PersonId">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="P[0-9]{6}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Name">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+      <xs:maxLength value="100"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Email">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="254"/>
+      <xs:pattern value="[^@\s]+@[^@\s]+"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="Person">
+    <xs:sequence>
+      <xs:element name="personId" type="p:PersonId"/>
+      <xs:element name="givenName" type="p:Name"/>
+      <xs:element name="familyName" type="p:Name"/>
+      <xs:element name="dateOfBirth" type="xs:date"/>
+      <xs:element name="email" type="p:Email" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:element name="GetPersonRequest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="personId" type="p:PersonId"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="GetPersonResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="person" type="p:Person"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- SOAP Fault detail for an unknown personId -->
+  <xs:element name="PersonNotFound">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="personId" type="p:PersonId"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

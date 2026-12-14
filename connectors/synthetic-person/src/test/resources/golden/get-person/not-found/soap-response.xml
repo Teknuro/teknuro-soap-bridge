@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC EXAMPLE – not derived from any real system -->
+<!-- The SOAP Fault detail payload (the mock wraps it in soap:Fault/detail). -->
+<p:PersonNotFound xmlns:p="urn:teknuro:example:synthetic-person:v1"><p:personId>P999999</p:personId></p:PersonNotFound>

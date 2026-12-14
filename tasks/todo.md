@@ -173,9 +173,16 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Description:** Create `connectors/synthetic-person` as a resources-only module with the SYNTHETIC contract from SPEC §5.1–5.4: WSDL, XSD, `openapi.yaml`, `connector.yaml` (one operation, `get-person`), README with the synthetic notice, and golden SOAP payloads for `found` and `not-found`.
 
 **Acceptance criteria:**
-- [ ] Every artefact carries the `SYNTHETIC EXAMPLE – not derived from any real system` notice; `connector.yaml` has `synthetic: true`
-- [ ] Golden `soap-request.xml` / `soap-response.xml` validate against the XSD with xmllint (C7)
-- [ ] `openapi.yaml` lints clean with Redocly (C5); the 200 schema has `additionalProperties: false`; `personId` pattern is `^P[0-9]{6}$`
+- [x] Every artefact carries the `SYNTHETIC EXAMPLE – not derived from any real system` notice; `connector.yaml` has `synthetic: true`
+- [x] Golden `soap-request.xml` / `soap-response.xml` validate against the XSD with xmllint (C7)
+- [x] `openapi.yaml` lints clean with Redocly (C5); the 200 schema has `additionalProperties: false`; `personId` pattern is `^P[0-9]{6}$`
+
+**Findings:**
+- Golden SOAP files are **body payloads**, not envelopes: C7 validates them against `person.xsd` alone with `--nonet`, so an envelope can't validate. `not-found/soap-response.xml` is therefore the Fault **detail** (`PersonNotFound`); the mock wraps it in `soap:Fault/detail`. `request.json` / `response.json` come with the mappings in T7.
+- Both validators were checked against broken copies: xmllint rejects `personId` `X12`, and Redocly fails on an invalid schema type.
+- Redocly's recommended rules flagged a `localhost` server URL; it's now relative (`/`). `security: []` states there's no inbound auth in the MVP (the bridge sits behind the client's ingress); revisit if the pilot needs inbound auth.
+- `connector.yaml` points at `xslt/*.xsl` files that don't exist yet (T7); nothing loads the manifest until T8.
+- `soapOperation:` now appears once, so RequiredTests computes the `GoldenTest` minimum as 2 (1 operation × 2).
 
 **Verification:**
 - [ ] `xmllint --noout --nonet --schema connectors/synthetic-person/src/main/resources/connector/synthetic-person/xsd/person.xsd connectors/synthetic-person/src/test/resources/golden/*/*/soap-*.xml`

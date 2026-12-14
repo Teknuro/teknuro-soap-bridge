@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC EXAMPLE – not derived from any real system -->
+<p:GetPersonResponse xmlns:p="urn:teknuro:example:synthetic-person:v1">
+  <p:person>
+    <p:personId>P000123</p:personId>
+    <p:givenName>Ada</p:givenName>
+    <p:familyName>Example</p:familyName>
+    <p:dateOfBirth>1990-01-31</p:dateOfBirth>
+    <p:email>ada@example.invalid</p:email>
+  </p:person>
+</p:GetPersonResponse>

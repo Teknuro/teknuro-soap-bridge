@@ -21,6 +21,7 @@
     <modules>
         <module>bridge-testkit</module>
         <module>bridge-runtime</module>
+        <module>connectors/synthetic-person</module>
     </modules>
 
     <properties>
