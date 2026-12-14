@@ -657,3 +657,81 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 - [x] SPEC §9.2 A1–A15 each proven (map in T23) *(A7 partial: per-attack upstream test not built, see map)*
 - [x] `scripts/check.sh full` green under `Current phase: mvp`, from a fresh clone *(2026-12-14: full passed in the repo with host ports 18080/18081; the fresh clone passed `clean verify`)*
 - [x] Human review *(approved 2026-12-14)*
+
+## Phase 7: Post-MVP hardening (MVP review suggestions #3–#13)
+
+Planned 2026-12-14 from the MVP review of `a69d325..HEAD`. Each item was checked against the code or by a live probe; none is a known exploitable flaw. Grouped by the code each touches; only T25 and T26 share a file (`BridgePipeline.java`), so T26 follows T25. Answers to Q13–Q18 (plan.md) shape T25–T29.
+
+### T25: Failed SOAP calls marked as errors on the span; sampling decision (#3, #12)
+**Description:** `BridgePipeline.observedCall` tags `outcome` but never calls `observation.error(e)`, so a failed `soap.call` span is exported as OK. Also decide whether a caller's `traceparent …-01` may force sampling (Q13).
+
+**Acceptance criteria:**
+- [ ] A failed call (timeout, unavailable, invalid response, fault, mapping error) records the exception **class** on the observation: the `soap.call` span has error status, and the `bridge.soap.calls` timer keeps the same `outcome` tags (no new high-cardinality tag, no exception message).
+- [ ] `SyntheticPersonObservabilityIT`: an invalid-response call exports a `soap.call` span with `StatusCode.ERROR` and no payload or fault text in any attribute or event.
+- [ ] Q13 implemented and documented in ADR-0010: (a) keep honouring the caller's sampled flag, with a test showing an unsampled inbound trace stays unsampled; or (b) a sampler that ignores the remote flag, with a test showing `-01` doesn't force sampling.
+
+**Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test='SyntheticPersonObservabilityIT*,SyntheticPersonLogCanaryIT*'`
+**Dependencies:** none · **Scope:** S
+**Files:** `BridgePipeline.java`, `application.yaml` (only for Q13 b), `SyntheticPersonObservabilityIT.java`, ADR-0010
+
+### T26: Fault mapping resolved in the pipeline; duplicate entries refused; optional title (#5, #6, #13)
+**Description:**
+- **#5:** `ProblemAdvice` finds the operation's `faults:` through `RequestLogFilter.OPERATION`, a logging attribute. Resolve the mapping in `BridgePipeline`, which knows the operation, and hand `ProblemAdvice` the result (status, type, title). `ProblemAdvice` then no longer needs the `ConnectorBundle`.
+- **#6:** the loader refuses two `faults:` entries with the same `match` in one operation.
+- **#13:** per Q14, either an optional `title` per `faults:` entry (loader-validated: 1–120 printable characters, no placeholders) or the generic title documented in `docs/connector-authoring.md`.
+
+**Acceptance criteria:**
+- [ ] `SyntheticPersonFaultMappingIT` stays green unchanged, apart from an expected-value update for the title if Q14 = (a). Golden `not-found/response.json` is updated only together with the `connector.yaml` change.
+- [ ] `ConnectorBundleLoaderTest` +1: a duplicate `match` fails the load, naming the operation and the index; +1 for an invalid `title` if Q14 = (a).
+- [ ] `ProblemAdvice` has no `ConnectorBundle` or `RequestLogFilter.OPERATION` dependency, and the unreachable `Fault` switch case is gone.
+- [ ] A mutation that ignores the mapping still fails the 404 test.
+
+**Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest='ConnectorBundleLoaderTest,FaultMatcherTest' -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test='SyntheticPersonFaultMappingIT,SyntheticPersonLogCanaryIT*'`
+**Dependencies:** T25 (both edit `BridgePipeline.java`) · **Scope:** M
+**Files:** `BridgePipeline.java`, `ProblemAdvice.java`, `soap/FaultMatcher.java` (or a small `MappedFault` type), `ConnectorBundleLoader.java`, `ConnectorManifest.java` (Q14 a), `connector.yaml` + golden (Q14 a), `docs/connector-authoring.md`, ADR-0008
+
+### T27: Request-body robustness: client aborts, limit range, duplicate keys (#4, #7, #11)
+**Description:**
+- **#4:** an `IOException` while reading the body (client disconnects) is currently a 500 `internal-error`. Handle it per Q15.
+- **#7:** `HttpLimits.maxBodyBytes` gets a range check (per Q18), and `maxBytes + 1` can no longer overflow.
+- **#11:** duplicate JSON keys are rejected (`StreamReadFeature.STRICT_DUPLICATE_DETECTION`) as 400 with the rule from Q17, never echoing the key.
+
+**Acceptance criteria:**
+- [ ] `RequestBodyIT`: a body with a duplicate key → 400 with the agreed rule, the key name absent from the response; a client that sends a `Content-Length` and closes early produces the agreed outcome, not a 500 and not an `error` outcome in the log line.
+- [ ] A unit test: `HttpLimits` with 0, a negative value or a value over the maximum fails at startup with a message naming `bridge.http.max-body-bytes`; the default (262144) is unchanged.
+- [ ] SPEC §7.2 and ADR-0008 updated (rule names, outcome). Raising the default stays an "ask first" change.
+
+**Verification:** `./mvnw -B -ntp -pl bridge-runtime -am verify -Dtest='HttpLimitsTest' -Dit.test='RequestBody*IT' -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false`
+**Dependencies:** none (independent of T26: different files) · **Scope:** S
+**Files:** `RequestBodyReader.java`, `HttpLimits.java`, `BridgeError.java` (only for Q15 b), `RequestBodyIT.java`, a new `HttpLimitsTest.java`, SPEC §7.2, ADR-0008
+
+### T28: Requests Tomcat rejects itself answer with problem+json (#8)
+**Description:** Tomcat refuses some requests before any filter runs (an encoded slash `%2F`, control characters, an invalid URI), with its HTML error page. The page leaks nothing, but it isn't problem+json, has no correlation ID, and nothing is logged. Replace Tomcat's `ErrorReportValve` on the main connector with one that writes the fixed problem body (`invalid-request`, status from Tomcat, a fresh correlation ID in the body and the `X-Correlation-ID` header) and one ECS summary line (`outcome` `invalid_request`, no path).
+
+**Acceptance criteria:**
+- [ ] A new IT (`TomcatRejectionIT`, runtime): `%2F` in the path and a control character → 400 `application/problem+json`, matching the `Problem` shape, with a correlation ID in the header that matches the body. Neither the path nor the bad character appears in the body or any log output.
+- [ ] Exactly one summary log line per rejected request. Normal requests still get exactly one line, from `RequestLogFilter`, not two (`SyntheticPersonLogCanaryIT` unchanged and green).
+- [ ] The management port's behaviour is unchanged.
+
+**Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test='TomcatRejectionIT,SyntheticPersonLogCanaryIT*,SyntheticPersonRestContractIT*'`
+**Dependencies:** none · **Scope:** M (a Tomcat valve plus a `WebServerFactoryCustomizer`; if the valve can't be scoped to the main port cleanly, stop and report)
+**Files:** `http/ProblemErrorReportValve.java` (new), `BridgeConfiguration.java`, `TomcatRejectionIT.java`, ADR-0008
+
+### T29: Local stack bound to localhost; images pinned by digest (#9, #10)
+**Description:**
+- **#9:** compose publishes the WireMock admin API (8089) and the actuator (8081) on every host interface. Put the mock on the compose network only, with the network alias `host.docker.internal` so the allowlist rule is unchanged. Drop `extra_hosts` and the mock's published port. Bind the bridge's published ports to `127.0.0.1`.
+- **#10:** pin `eclipse-temurin:25-jdk`, `eclipse-temurin:25-jre` and `wiremock/wiremock:3.13.2` by digest (`tag@sha256:…`), per Q16. Document how to bump them while no CI or Renovate exists (SPEC §15 #10).
+
+**Acceptance criteria:**
+- [ ] `scripts/smoke.sh` passes, and the WireMock admin API and port 8081 can't be reached from a non-loopback host address. A smoke check covers this by curling the host's LAN IP, or, if the machine has none, `docker compose port` showing `127.0.0.1` bindings only.
+- [ ] `Dockerfile` and `compose.yaml` reference images by digest. C16 (Trivy image) and C15 misconfig stay clean.
+- [ ] README "Run locally" still works as written; the URLs stay `localhost`.
+
+**Verification:** `scripts/check.sh full` (with `BRIDGE_HTTP_PORT`/`BRIDGE_MGMT_PORT` if 8080/8081 are taken)
+**Dependencies:** none · **Scope:** S
+**Files:** `compose.yaml`, `Dockerfile`, `scripts/smoke.sh`, `README.md`, ADR-0005 (bump procedure)
+
+### Checkpoint G: Post-MVP hardening
+- [ ] `scripts/check.sh full` green under `Current phase: mvp`
+- [ ] Each of review items #3–#13 maps to a passing test or a documented decision (Q13–Q18)
+- [ ] Human review
