@@ -389,4 +389,197 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 - [x] C5 Redocly: valid, 0 warnings. C7 xmllint: all 4 golden payloads validate. `gitleaks git --redact --no-banner`: 15 commits, no leaks. (C15 Trivy fs was also clean at T11.)
 - [x] ADR-0004 (T11), ADR-0008 (error model), ADR-0010 (observability, logging part) written
 - [x] Synthetic label in the connector README, `pom.xml`, WSDL, XSD, `openapi.yaml`, XSLTs, golden XML, test classes, and `connector.yaml` (`synthetic: true`). The golden `.json` files can't carry a comment; the connector README labels them. There's no repo-root README yet. `/actuator/info` doesn't show the flag yet because Actuator isn't added (backlog).
-- [ ] **Human review, then detail the backlog into tasks**
+- [x] **Human review, then detail the backlog into tasks**: approved 2026-12-14; backlog detailed below (T13–T23)
+
+---
+
+## Phase 4: Error paths (MVP)
+
+### T13: problem+json for Spring's own 404 and 405
+**Description:** Unknown routes and wrong methods currently return Boot's default error body. Map them in `ProblemAdvice`, so every response from the main port is RFC 9457 with a correlation ID, and log them with an outcome.
+
+**Acceptance criteria:**
+- [ ] `GET /api/v1/unknown` → 404 `application/problem+json`, type `urn:teknuro:bridge:error:not-found`, `correlationId`, and the raw path not echoed. `DELETE /api/v1/persons/P000123` → 405 `method-not-allowed` with an `Allow: GET` header. WireMock sees 0 requests.
+- [ ] Both bodies validate against the published `Problem` schema (extends `SyntheticPersonRestContractIT`). The summary log line has `outcome` `invalid_request` and no `http.route`.
+- [ ] SPEC §5.3 and ADR-0008 list the two new types (Q12)
+
+**Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=SyntheticPersonRestContractIT`
+**Dependencies:** none · **Scope:** S
+**Files:** `bridge-runtime/.../http/{ProblemAdvice,BridgeError}.java`, `SyntheticPersonRestContractIT.java`, SPEC §5.3, `docs/adr/0008-error-model.md`
+
+### T14: SOAP Fault mapping (A5)
+**Description:** Match `UpstreamException.Fault.detailElement()` against the operation's `faults:` in `connector.yaml`. A match returns the configured status and `type` (`urn:teknuro:bridge:error:<type>`); no match is 502 `upstream-fault`. The loader validates `faults:` (QName syntax, 4xx/5xx status, type pattern `[a-z0-9-]+`). Without a fault XSLT (Q8), nothing from the fault body is exposed.
+
+**Acceptance criteria:**
+- [ ] `SyntheticPersonFaultMappingIT` (C4 `FaultMappingIT` ≥ 2): a `PersonNotFound` fault → 404 `person-not-found`; a fault with an unknown detail element, and one with no detail → 502 `upstream-fault`. All 3 bodies validate against `Problem`, and none contains the faultstring canary.
+- [ ] `not-found/response.json` golden (the expected problem body minus `correlationId`) is compared in the IT, so A2's fault outcome has a golden
+- [ ] The loader refuses an invalid `faults:` entry (`ConnectorBundleLoaderTest` +2 cases), and the `faults:` match is a unit-tested pure function
+- [ ] The OpenAPI file lists the 404 response, and `outcome` in the log line is `fault`
+
+**Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=SyntheticPersonFaultMappingIT`, and `./mvnw -B -ntp -pl bridge-runtime -am test -Dtest='ConnectorBundle*Test,FaultMatcher*Test' -Dsurefire.failIfNoSpecifiedTests=false`
+**Dependencies:** T13 (shared `ProblemAdvice`) · **Scope:** M
+**Files:** `.../soap/FaultMatcher.java`, `ConnectorBundleLoader.java`, `ProblemAdvice.java`, `connectors/synthetic-person/src/test/java/.../SyntheticPersonFaultMappingIT.java`, `golden/get-person/not-found/response.json`, `openapi.yaml`
+
+### T15: Upstream failures end-to-end (A6, A9 redirect)
+**Description:** Prove over real HTTP what `SoapContractIT` proves at the invoker: each failure becomes the right problem+json status within the time bound, with exactly one upstream request (no retry). *Added: needed for the C4 `UpstreamFailureIT` MVP minimum of 4.*
+
+**Acceptance criteria:**
+- [ ] `SyntheticPersonUpstreamFailureIT` (C4 ≥ 4):
+  - receive timeout → 504 within `receiveMs + 1 s`;
+  - trickling body → 504 within `connectMs + receiveMs + 1 s`;
+  - closed port → 502 `upstream-unavailable`;
+  - `CONNECTION_RESET_BY_PEER` → 502;
+  - `EMPTY_RESPONSE` → 502.
+  WireMock sees exactly 1 request for each.
+- [ ] A 302 from the upstream is not followed (WireMock sees 0 requests on the target) → 502 (A9)
+- [ ] All bodies validate against `Problem`, contain no upstream host, URL or port, and the `outcome` values are `timeout`/`unavailable`
+- [ ] Short test timeouts come from a test-only bundle copy, with no production override switch
+
+**Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=SyntheticPersonUpstreamFailureIT`
+**Dependencies:** T13 · **Scope:** M
+**Files:** `connectors/synthetic-person/src/test/java/.../SyntheticPersonUpstreamFailureIT.java`, a test-only bundle with short timeouts
+
+### T16: Log canary on the 4 remaining paths (A11)
+**Description:** Extend `SyntheticPersonLogCanaryIT` to the fault, timeout, invalid-request and invalid-response paths. Canaries go in the path (where it can still pass validation), the faultstring, the fault detail, the slow/invalid response body and the rejected request value.
+
+**Acceptance criteria:**
+- [ ] 5 canary cases in total (C4 `LogCanaryIT` MVP minimum 5). For each: no canary, password, `UsernameToken`, `wsse:` or `Envelope` in captured output; exactly one summary line with the right `outcome` (`fault`, `timeout`, `invalid_request`, `invalid_response`)
+- [ ] The invalid-request canary is the rejected path value itself, so it's proven not to be logged
+
+**Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=SyntheticPersonLogCanaryIT`
+**Dependencies:** T14, T15 · **Scope:** S
+**Files:** `SyntheticPersonLogCanaryIT.java`
+
+### Checkpoint D: Error paths complete
+- [ ] `scripts/check.sh task` green. `FaultMappingIT`, `UpstreamFailureIT` and `LogCanaryIT` are at their MVP minimums (still `Current phase: slice`).
+- [ ] Every error status in SPEC §5.3 that exists so far has a contract-tested problem body
+- [ ] Human review
+
+## Phase 5: Inputs and transport (MVP)
+
+### T17: Request bodies: 413, 415, JSON limits, unknown properties (A8)
+**Description:** Support operations with a JSON body:
+- **Limits:** the body is limited to 256 KiB (`bridge.http.max-body-bytes`), giving 413 `payload-too-large`. Only `application/json` is accepted (415 `unsupported-media-type`).
+- **Jackson `StreamReadConstraints`:** nesting depth 32 and string length 64 KiB (400).
+- **Validation:** the body is checked against the operation's `requestBody` schema in `openapi.yaml` (`additionalProperties: false`, so unknown properties give 400). Lift T11's "request bodies refused at load".
+- **Mapping:** the body goes into the mapping input as `body`.
+- **Tests:** on a POST operation in the runtime `test-bundle` fixture, so the synthetic connector isn't needed yet.
+
+**Acceptance criteria:**
+- [ ] `RequestBodyIT` on `test-bundle`:
+  - a valid body → 200;
+  - 256 KiB + 1 → 413, without reading the whole body into memory (`Content-Length`, plus a limit on chunked streams);
+  - `text/plain` → 415;
+  - depth 33 → 400 `invalid-request`;
+  - an unknown property → 400 (`rule: additionalProperties`);
+  - a wrong type → 400.
+  None makes a SOAP call, and no 400 body echoes a value.
+- [ ] `RequestValidatorTest` covers body schemas (local `$ref`s resolved, remote ones blocked)
+- [ ] The limits are SPEC §7.2's defaults, set explicitly. Raising one is an "ask first" change (SPEC §13).
+
+**Verification:** `./mvnw -B -ntp -pl bridge-runtime -am verify -Dit.test='RequestBody*IT' -Dtest=RequestValidatorTest -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false`
+**Dependencies:** Checkpoint D · **Scope:** M–L (split into "limits + 413/415" and "schema + mapping input" if it grows)
+**Files:** `.../validation/RequestValidator.java`, `.../http/{BridgeController,OperationRouter,ProblemAdvice,BridgeError}.java`, `BridgePipeline.java`, `XsltMapper.mappingInput`, `test-bundle/{connector.yaml,openapi.yaml,xslt/*}`, `bridge-runtime/src/test/java/.../RequestBodyIT.java`
+
+### T18: Second synthetic operation, zero runtime diff (A15) *(needs Q7 = yes)*
+**Description:** Add a SYNTHETIC `search-persons` operation: `POST /api/v1/persons/search` → SOAP `FindPersons`. It touches only connector files: WSDL, XSD, `openapi.yaml`, `connector.yaml`, two XSLTs, goldens and tests.
+
+**Acceptance criteria:**
+- [ ] The task's diff touches nothing under `bridge-runtime/` (A15, stated in the commit message)
+- [ ] Goldens for `search-persons` (found, empty result) in `SyntheticPersonGoldenTest`. C4 `GoldenTest` becomes 2 × 2 operations. C5 and C7 are clean.
+- [ ] One E2E case and one contract case for the POST. The body is validated (unknown property → 400, no SOAP call).
+
+**Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test='SyntheticPerson*IT'`, and `git diff --stat HEAD~1 -- bridge-runtime` is empty
+**Dependencies:** T17 · **Scope:** M
+**Files:** `connectors/synthetic-person/**` only
+
+### T19: TLS and mTLS to the upstream (A10)
+**Description:** Add `bridge.tls.truststore.{path,password,type}` and the optional `bridge.tls.keystore.{path,password,type}`, with passwords from environment variables or mounted files (SPEC §7.4). They are applied to the CXF conduit's `TLSClientParameters`. TLS 1.2+, hostname verification on with **no** disable switch. Test certificates are generated at test time with `keytool` in a temp dir (SPEC §15 #8 proposal) and never committed.
+
+**Acceptance criteria:**
+- [ ] `SyntheticPersonTlsIT` against WireMock HTTPS:
+  - trusted server cert → 200;
+  - untrusted server cert → 502 `upstream-unavailable`;
+  - cert for the wrong hostname → 502;
+  - mTLS-required mock: with a client keystore → 200, without → 502.
+- [ ] Passwords never appear in logs, `toString()` or problem bodies (canary on the keystore password)
+- [ ] Startup fails with a clear message (no path or password in it) if a configured store can't be opened
+- [ ] `.gitignore` still covers `*.jks`/`*.p12`/`*.pem`/`*.key`. gitleaks is clean.
+
+**Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=SyntheticPersonTlsIT`
+**Dependencies:** none (parallel with T17) · **Scope:** M
+**Files:** `.../soap/{SoapInvoker,TlsConfig}.java`, `BridgeProperties.java`, `SyntheticPersonTlsIT.java`, testkit `TestCertificates` (keytool wrapper)
+
+### Checkpoint E: Inputs and transport hardened
+- [ ] `scripts/check.sh task` green. A8, A10 and A15 (if Q7 = yes) each map to a passing test.
+- [ ] Human review
+
+## Phase 6: Operations (MVP)
+
+### T20: Actuator on the management port: liveness, readiness, info (A12)
+**Description:** Add `spring-boot-starter-actuator` (listed in SPEC §3) on `management.server.port=8081`. Expose only `health` (with liveness and readiness groups), `info`, and `prometheus` (T21). `info` shows the runtime version, connector id and version, and `synthetic`. Readiness never calls the upstream (SPEC §5.5).
+
+**Acceptance criteria:**
+- [ ] `SyntheticPersonActuatorIT`: liveness and readiness UP on 8081 (a random management port in the test) and not on the API port. `/actuator/info` shows `connector.id`, `connector.version` and `connector.synthetic=true`.
+- [ ] `/actuator/env`, `/configprops`, `/beans` and `/heapdump` return 404 on both ports
+- [ ] An invalid bundle never makes readiness UP. Per Q6: with fail-fast, the context doesn't start and the process exits non-zero (A12 reworded); with degraded mode, readiness is DOWN.
+- [ ] WireMock sees 0 requests from health checks
+
+**Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=SyntheticPersonActuatorIT`
+**Dependencies:** Q6 · **Scope:** S–M
+**Files:** `bridge-runtime/pom.xml`, `application.yaml`, `.../observability/ConnectorInfoContributor.java`, `SyntheticPersonActuatorIT.java`
+
+### T21: OpenTelemetry span and Prometheus metrics (A12)
+**Description:** Add `spring-boot-starter-opentelemetry` and `micrometer-registry-prometheus` (listed in SPEC §3); OTLP export comes from the environment and is off when unset. Instrumentation:
+- **Span:** a child span `soap.call <operation>` around the invoke.
+- **Metrics:** a `bridge.soap.calls` timer (`connector`, `operation`, `outcome`) and a `bridge.connector.info` gauge (`connector`, `version`, `synthetic`).
+- **Log line:** gains `traceId`, `spanId` and `upstreamDurationMs`.
+- **Propagation:** W3C `traceparent` to the upstream, per Q10.
+
+**Acceptance criteria:**
+- [ ] `SyntheticPersonObservabilityIT` with an in-memory exporter (Q9): one request → a server span and a `soap.call get-person` child span with the same trace id, and no payload attributes
+- [ ] `/actuator/prometheus` shows `bridge_soap_calls_seconds_count{connector="synthetic-person",operation="get-person",outcome="success"}` and `bridge_connector_info{…,synthetic="true"}`. No tag holds a path value or correlation id (cardinality and personal data).
+- [ ] The log line has `traceId`/`spanId` matching the span, and `upstreamDurationMs` ≤ `durationMs`. The canary test still passes.
+- [ ] `traceparent` reaches WireMock when propagation is on, and doesn't when it's off
+
+**Verification:** `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test='SyntheticPersonObservabilityIT,SyntheticPersonLogCanaryIT'`
+**Dependencies:** T20, Q9, Q10 · **Scope:** M
+**Files:** `bridge-runtime/pom.xml`, `SoapInvoker.java` (or `BridgePipeline`), `RequestLogFilter.java`, `application.yaml`, `SyntheticPersonObservabilityIT.java`, ADR-0010 (tracing and metrics part → Accepted)
+
+### T22: Dockerfile, compose.yaml, smoke test, Trivy image (A13, C16, C17)
+**Description:** A multi-stage `Dockerfile` with `ARG CONNECTOR`:
+- **Run:** `eclipse-temurin:25-jre` (Q11), a non-root UID, compatible with a read-only root filesystem, no added shell tools, ports 8080 and 8081.
+- **Layers:** the runtime is a Boot executable jar with `PropertiesLauncher`; the connector jar is its own layer under `/app/connectors/` (ADR-0005).
+
+`compose.yaml` runs the bridge plus WireMock 3.13.2:
+- **Mocks:** the WireMock mappings live in `connectors/synthetic-person/src/test/resources/wiremock/`.
+- **Endpoint:** the bridge calls `http://host.docker.internal:<port>` (allowlisted under the `local` profile, `extra_hosts: host-gateway`).
+- **Config:** fake credentials come from environment variables, with nothing secret committed.
+
+**Acceptance criteria:**
+- [ ] `scripts/smoke.sh` passes: non-root, readiness UP, and `GET /api/v1/persons/P000123` → 200 against the mock (C17)
+- [ ] `trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1` is clean (C16). Any exception goes in CONSTRAINTS with ≤ 90 days.
+- [ ] `trivy fs` misconfig on the Dockerfile and compose file is clean (C15)
+- [ ] A test asserts the WireMock mapping body equals the golden `soap-response.xml` in an envelope, so there's one source of truth
+- [ ] `scripts/check.sh full` passes end to end (C5, C7, C14–C17)
+
+**Verification:** `scripts/check.sh full`
+**Dependencies:** T20 (readiness), Q11 · **Scope:** M–L
+**Files:** `Dockerfile`, `.dockerignore`, `compose.yaml`, `bridge-runtime/pom.xml` (repackage, `PropertiesLauncher`), `connectors/synthetic-person/src/test/resources/wiremock/**`, `scripts/smoke.sh` (only if the env names change)
+
+### T23: MVP close-out (A14) *(added: A14 needs it)*
+**Description:** Write the remaining ADRs: 0005 (connector per module and image layer), 0006 (one hardened XML factory) and 0007 (UsernameToken only). Write `docs/connector-authoring.md` (bundle layout, manifest fields, XSLT input/output contract, goldens, tests, synthetic label rules), plus a short root `README.md`. Fix SPEC §4.2 (testkit doesn't depend on the runtime; T7 finding). Map A1–A15 to passing tests. Move CONSTRAINTS to `Current phase: mvp`.
+
+**Acceptance criteria:**
+- [ ] ADR-0001 to ADR-0010 all exist with sources (A14). The connector-authoring doc lets someone add an operation without reading runtime code (checked against T18's diff).
+- [ ] `Current phase: mvp` in CONSTRAINTS.md, and `scripts/check.sh full` green under it, with every C4 category at its MVP minimum. FloorGuard accepts the phase move (forward only).
+- [ ] An A1–A15 → test map in `tasks/todo.md`; A1 is verified from a fresh clone
+
+**Verification:** `scripts/check.sh full` from a fresh clone
+**Dependencies:** T13–T22 · **Scope:** M (docs)
+**Files:** `docs/adr/0005-*.md`, `0006-*.md`, `0007-*.md`, `docs/connector-authoring.md`, `README.md`, `SPEC.md` §4.2, `CONSTRAINTS.md` (phase line)
+
+### Checkpoint F: MVP complete
+- [ ] SPEC §9.2 A1–A15 each proven (map in T23)
+- [ ] `scripts/check.sh full` green under `Current phase: mvp`, from a fresh clone
+- [ ] Human review

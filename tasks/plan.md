@@ -55,23 +55,76 @@ T0 prerequisites (JDK 25, first commit, C4 phase-in decision)
 ### Checkpoint A: Go/no-go on the stack
 
 ### Phase 2: Slice building blocks
-- [ ] T5: SecureXml + bridge-testkit + XML attack corpus
-- [ ] T6: Synthetic connector contract artefacts
-- [ ] T7: XSLT mapper + golden-file tests
-- [ ] T8: Connector bundle loader + endpoint allowlist
-- [ ] T9: SoapInvoker
+- [x] T5: SecureXml + bridge-testkit + XML attack corpus
+- [x] T6: Synthetic connector contract artefacts
+- [x] T7: XSLT mapper + golden-file tests
+- [x] T8: Connector bundle loader + endpoint allowlist
+- [x] T9: SoapInvoker
 
 ### Checkpoint B: Building blocks green
 
 ### Phase 3: First vertical slice
-- [ ] T10: E2E happy path, GET → 200 JSON
-- [ ] T11: Input validation → 400, no SOAP call
-- [ ] T12: Structured log line, log canary, correlation ID
+- [x] T10: E2E happy path, GET → 200 JSON
+- [x] T11: Input validation → 400, no SOAP call
+- [x] T12: Structured log line, log canary, correlation ID
 
-### Checkpoint C: Slice complete (SPEC §9.1)
+### Checkpoint C: Slice complete (SPEC §9.1): approved 2026-12-14
 
-### Backlog (detailed after Checkpoint C)
-Fault mapping (A5) · upstream timeout/refused/reset/empty (A6) · input limits 413/depth (A8) · redirect + allowlist hardening (A9) · TLS/mTLS with keytool-generated certs (A10) · log canary on the remaining 4 paths (A11) · actuator readiness, Prometheus, OTel span (A12) · Dockerfile + compose + smoke + Trivy (A13) · CI workflow · remaining ADRs + connector-authoring doc (A14) · second operation, if decided (A15).
+## MVP plan (after Checkpoint C)
+
+Goal: SPEC §9.2 A1–A15, then CONSTRAINTS `Current phase: mvp` with `scripts/check.sh full` green.
+
+### Dependency graph
+
+```
+Slice (T0–T12) ── done
+ │
+ ├─ Phase 4: error paths (all build on ProblemAdvice / BridgeError / SoapInvoker)
+ │    T13 problem+json 404/405 ──┐
+ │    T14 SOAP Fault mapping (A5) ┼─ T16 log canary: 4 remaining paths (A11)
+ │    T15 upstream failures end-to-end (A6, A9 redirect) ┘
+ │  ══ Checkpoint D: every error path is problem+json, mapped, and canary-clean
+ │
+ ├─ Phase 5: inputs and transport
+ │    T17 request bodies: 413 / 415 / JSON depth / unknown props (A8)
+ │     └─ T18 second synthetic operation, zero runtime diff (A15)   [needs Q7: yes]
+ │    T19 TLS + mTLS with test-time keytool certs (A10)            (independent of T17/T18)
+ │  ══ Checkpoint E: inputs and transport hardened
+ │
+ └─ Phase 6: operations
+      T20 Actuator: management port 8081, liveness/readiness/info (A12 part)
+       ├─ T21 OpenTelemetry span + Prometheus metrics + traceId/spanId/upstreamDurationMs in the log line (A12)
+       └─ T22 Dockerfile + compose.yaml + smoke + Trivy image (A13, C16, C17)
+      T23 MVP close-out: ADR-0005/0006/0007, docs/connector-authoring.md, A1–A15 map, phase → mvp (A14)  [not in the requested list]
+    ══ Checkpoint F: MVP complete (check.sh full green under `Current phase: mvp`)
+```
+
+### Task list (index)
+
+#### Phase 4: Error paths
+- [ ] T13: problem+json for 404 and 405 (Spring's own errors)
+- [ ] T14: SOAP Fault mapping, `faults:` → configured status (A5)
+- [ ] T15: Upstream failures end-to-end: timeout, refused, reset, empty, redirect (A6, A9) *(added: C4 `UpstreamFailureIT` MVP minimum 4)*
+- [ ] T16: Log canary on the fault, timeout, invalid-request and invalid-response paths (A11)
+
+#### Checkpoint D: Error paths complete
+
+#### Phase 5: Inputs and transport
+- [ ] T17: Request bodies: size 413, `Content-Type` 415, JSON depth/strings, unknown properties (A8)
+- [ ] T18: Second synthetic operation with a body, zero `bridge-runtime` diff (A15)
+- [ ] T19: TLS and mTLS to the upstream (A10)
+
+#### Checkpoint E: Inputs and transport hardened
+
+#### Phase 6: Operations
+- [ ] T20: Actuator on port 8081: liveness, readiness, info (A12)
+- [ ] T21: OpenTelemetry span and Prometheus metrics; trace ids in the log line (A12)
+- [ ] T22: Dockerfile, compose.yaml, smoke test, Trivy image (A13, C16, C17)
+- [ ] T23: MVP close-out: remaining ADRs, connector-authoring doc, A1–A15 map, `Current phase: mvp` (A14) *(added: A14)*
+
+#### Checkpoint F: MVP complete
+
+Not planned unless you ask: a CI workflow (SPEC §15 #10, CI platform undecided); A7's "each attack also as an upstream response" (`XmlSecurityIT`). C4 is already met by `XmlSecurityTest`, and T9 covers depth through CXF. Tell me if you want either as a task.
 
 ## Parallelization
 
@@ -79,6 +132,10 @@ Fault mapping (A5) · upstream timeout/refused/reset/empty (A6) · input limits 
 - **T5 and T6** are independent: runtime code vs connector resources.
 - **T11 and T12** both build on T10 and touch different classes. Coordinate on `BridgeController` / the error advice.
 - Everything else is sequential.
+- **MVP:**
+  - T13, T14 and T15 touch different handlers but all edit `ProblemAdvice`/`BridgeError`, so do them in sequence (small).
+  - T19 (TLS) and T20 (Actuator) are independent of Phase 4 and of each other.
+  - T21 and T22 both need T20.
 
 ## Risks and mitigations
 
@@ -92,6 +149,11 @@ Fault mapping (A5) · upstream timeout/refused/reset/empty (A6) · input limits 
 | ~~Saxon lockdown can't block `doc()` / `unparsed-text()`~~ Closed by T4: five settings, two independent layers | — | T4. Fallback: reject the stylesheet at load time if it uses those functions (static check), plus a resolver. |
 | **C4 minimums fail every `check.sh task` until the MVP is complete** | High (gate gets ignored) | Decide in T0. See Open Questions. |
 | OpenAPI validator library unknown for OpenAPI 3.1 + Jackson 3 | Med | Decide before T11 (SPEC §15 #5). T10 can run before it. |
+| A12 says "readiness DOWN with an invalid bundle", but the runtime fails fast and never starts | Med | Q6. Recommended: keep fail-fast, reword A12 to "never becomes ready, process exits non-zero". |
+| Compose: the allowlist only permits http to localhost, 127.0.0.1 and host.docker.internal | Med | T22 publishes the mock on the host and points the bridge at `http://host.docker.internal:<port>` (`extra_hosts: host-gateway` on Linux). No SPEC change. |
+| Fat-jar packaging vs "connector as its own image layer" (ADR-0005) | Med | T22: Boot executable jar with `PropertiesLauncher` and `loader.path=/app/connectors/`, connector jar in its own `COPY` layer. Verified by the smoke test. |
+| A span assertion needs a test-only OpenTelemetry SDK artifact | Low | Q9: an "ask first" dependency, test scope only. |
+| Request-body support needs an operation with a body; the synthetic connector only has GET | Med | T17 tests against a POST in the runtime `test-bundle` fixture. T18 then adds a synthetic POST without touching the runtime (A15). |
 | ~~`Dispatch` request context shared across concurrent requests~~ Closed by T2 (switch thread-local on last) | — | T2 includes a two-thread test with `thread.local.request.context=true`. |
 
 ## Open questions (need your input)
@@ -105,3 +167,17 @@ Fault mapping (A5) · upstream timeout/refused/reset/empty (A6) · input limits 
 5. **Resolved 2026-12-14: option (a)**, recorded in ADR-0009 and the T9 acceptance criteria. ~~Total request deadline (new, from T3).~~ CXF's ReceiveTimeout only limits *inactivity*, so an upstream trickling bytes under `receiveMs` apart can keep a request open indefinitely. Options:
    - **(a) Recommended:** `SoapInvoker` enforces one overall deadline per call (`connectMs + receiveMs`, or a new `deadlineMs`) by running `dispatch.invokeAsync` and waiting with a timeout, then cancelling. Over the limit → 504 `upstream-timeout`. One test in T9.
    - (b) Accept inactivity-only for the MVP and reword SPEC A6 to say so.
+6. **Readiness with an invalid bundle (A12, T20).**
+   - **(a) Recommended:** keep fail-fast. An invalid bundle stops startup, readiness never reports UP and the process exits non-zero. This is visible as a crash loop. Reword A12.
+   - (b) Start degraded: readiness DOWN, every route 503. More code, and a broken deployment looks "running".
+7. **Second synthetic operation (SPEC §15 #11, A15, T18).**
+   - **(a) Recommended:** yes, a SYNTHETIC `POST /api/v1/persons/search` → `FindPersons`. It's the vehicle for request bodies, and proves a new operation needs no runtime change.
+   - (b) No. Then A15 stays unproven, and bodies are only tested on the runtime fixture.
+8. **Fault detail mapping (`get-person.fault.xsl`, SPEC §5.1 optional, T14).**
+   - **(a) Recommended:** not in the MVP. A mapped fault returns the fixed problem body with the connector's `type` and `status`, and nothing from the fault is exposed.
+   - (b) Build the optional fault XSLT, so reviewed detail fields can appear in the problem.
+9. **Test dependency for the span assertion (T21):** `io.opentelemetry:opentelemetry-sdk-testing` (test scope, in-memory exporter), or assert via Micrometer's `TestObservationRegistry` (`micrometer-observation-test`, test scope)? Recommended: the OTel SDK testing artifact, because it asserts the exported span itself.
+10. **`traceparent` to the upstream (SPEC §15 #7, T21).** Recommended: propagate W3C `traceparent` alongside `X-Correlation-ID`, on by default, with `bridge.tracing.propagate-upstream=false` to turn it off.
+11. **Base image (SPEC §15 #9, T22).** Recommended: `eclipse-temurin:25-jre` (the SPEC proposal; Trivy-scanned in C16). Alternative: distroless Java 25 (smaller and no shell, but also no shell for debugging; the smoke test only uses `docker inspect` and HTTP, so it works with either).
+12. **Problem types for Spring's own errors (T13):** add `not-found` (404) and `method-not-allowed` (405) to SPEC §5.3 and ADR-0008. Recommended: yes.
+
