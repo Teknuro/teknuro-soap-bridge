@@ -26,7 +26,7 @@ compose.override.yml
 secrets/
 credentials*.json
 
-# --- Real pilot inputs: never committed if confidential (SPEC §4.4, §13) ---
+# --- Real pilot inputs: never committed if confidential (SPEC §8, §13) ---
 examples/pilot/
 
 # --- Logs and runtime leftovers ---
