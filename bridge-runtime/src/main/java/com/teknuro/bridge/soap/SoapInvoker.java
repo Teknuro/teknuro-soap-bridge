@@ -148,6 +148,9 @@ public final class SoapInvoker implements AutoCloseable {
         policy.setConnectionTimeout(op.timeouts().connectMs());
         policy.setReceiveTimeout(op.timeouts().receiveMs());
         policy.setAutoRedirect(false);
+        // T24: chunked request bodies (CXF chunks above 4096 bytes) failed on this conduit with EOFException → 502.
+        // Requests are bounded (256 KiB JSON, XSD-valid payload), so buffering them for a Content-Length is cheap.
+        policy.setAllowChunking(false);
         HTTPConduit conduit = (HTTPConduit) client.getConduit();
         conduit.setClient(policy);
         if (tls != null) conduit.setTlsClientParameters(tls);

@@ -67,6 +67,19 @@ class RequestBodyIT {
                 .satisfies(e -> assertThat(e.getRequest().getBodyAsString()).contains(">widget</"));
     }
 
+    /** T24: SOAP payloads above CXF's 4096-byte chunking threshold used to fail with EOFException → 502. */
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {5_000, 60_000})
+    void soapPayloadOver4KiBReachesTheUpstreamWhole(int length) throws Exception {
+        String value = "v".repeat(length);
+
+        HttpResponse<String> response = send("application/json", "{\"name\":\"" + value + "\"}");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(wm.getAllServeEvents()).singleElement()
+                .satisfies(e -> assertThat(e.getRequest().getBodyAsString()).contains(">" + value + "</"));
+    }
+
     @Test
     void jsonWithCharsetIsAccepted() throws Exception {
         assertThat(send("application/json; charset=UTF-8", "{\"name\":\"widget\"}").statusCode()).isEqualTo(200);

@@ -641,6 +641,18 @@ Reviewed 2026-12-14: go (the user proceeded to T10).
 | A15 | Commit `69bd075`: `git show 69bd075 -- bridge-runtime` is empty |
 
 
+### T24: SOAP requests over ~4 KB fail with 502 *(added: found in the MVP review)*
+**Description:** A SOAP request payload above CXF's 4096-byte chunking threshold fails with `EOFException: EOF reached while reading` and 502 `upstream-unavailable`; 1000 and 3000 characters work, 4000+ fail (found while pinning the T17 string limit). Reproduce with a failing IT, then compare `HTTPClientPolicy.setAllowChunking(false)` against the URLConnection conduit and keep the fix that passes with the least change.
+
+**Acceptance criteria:**
+- [x] `RequestBodyIT`: a request whose SOAP payload is over 4 KB (and one well over, ~200 KB) reaches the mock once and returns 200; the mock receives the full value
+- [x] Both candidate fixes tried and the outcome recorded (ADR-0009); the chosen one keeps every existing timeout, deadline, TLS and redirect test green
+- [x] `scripts/check.sh full` green
+
+**Verification:** `./mvnw -B -ntp -pl bridge-runtime -am verify -Dtest=NONE -Dit.test='RequestBody*IT' -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false`, then `scripts/check.sh full`
+**Dependencies:** none · **Scope:** S
+**Files:** `bridge-runtime/.../soap/SoapInvoker.java`, `RequestBodyIT.java`, `docs/adr/0009-http-conduit-and-deadline.md`
+
 ### Checkpoint F: MVP complete
 - [x] SPEC §9.2 A1–A15 each proven (map in T23) *(A7 partial: per-attack upstream test not built, see map)*
 - [x] `scripts/check.sh full` green under `Current phase: mvp`, from a fresh clone *(2026-12-14: full passed in the repo with host ports 18080/18081; the fresh clone passed `clean verify`)*

@@ -122,6 +122,7 @@ Slice (T0–T12) ── done
 - [x] T21: OpenTelemetry span and Prometheus metrics; trace ids in the log line (A12)
 - [x] T22: Dockerfile, compose.yaml, smoke test, Trivy image (A13, C16, C17)
 - [x] T23: MVP close-out: remaining ADRs, connector-authoring doc, A1–A15 map, `Current phase: mvp` (A14) *(added: A14)*
+- [x] T24: SOAP requests over ~4 KB fail with 502 (chunked bodies); found in the MVP review
 
 #### Checkpoint F: MVP complete (gates green, A1–A15 mapped; awaiting review)
 
