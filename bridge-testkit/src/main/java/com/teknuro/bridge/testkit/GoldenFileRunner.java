@@ -30,11 +30,17 @@ public final class GoldenFileRunner {
 
     /** {@code root} is relative to the module, e.g. {@code src/test/resources/golden/get-person}. */
     public GoldenFileRunner(Path root) {
-        this(root, Boolean.getBoolean("golden.update"));
+        this(root, Boolean.getBoolean("golden.update"), System.getenv("CI") != null);
     }
 
+    /** For the runner's own tests: no ambient environment, so they behave the same locally and in CI. */
     GoldenFileRunner(Path root, boolean update) {
-        if (update && System.getenv("CI") != null) throw new IllegalStateException("golden.update is refused in CI");
+        this(root, update, false);
+    }
+
+    /** {@code inCi}: update mode is refused there, so CI can never rewrite a golden to match a regression. */
+    GoldenFileRunner(Path root, boolean update, boolean inCi) {
+        if (update && inCi) throw new IllegalStateException("golden.update is refused in CI");
         this.root = root;
         this.update = update;
     }

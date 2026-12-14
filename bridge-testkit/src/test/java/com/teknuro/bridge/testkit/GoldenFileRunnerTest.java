@@ -60,4 +60,12 @@ class GoldenFileRunnerTest {
 
         assertThat(Files.readString(golden)).contains("\"y\"");
     }
+
+    @Test
+    void updateModeIsRefusedInCi() throws Exception {
+        Path golden = Files.writeString(root.resolve("a.json"), "{\"a\":\"x\"}");
+
+        assertThatThrownBy(() -> new GoldenFileRunner(root, true, true)).isInstanceOf(IllegalStateException.class).hasMessageContaining("CI");
+        assertThat(Files.readString(golden)).contains("\"x\"");
+    }
 }
