@@ -275,6 +275,7 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Files:** `bridge-runtime/.../soap/{SoapInvoker.java,SoapClientConfig.java,UpstreamException.java}`, `connectors/synthetic-person/src/test/java/.../SyntheticPersonSoapContractIT.java`, `src/test/resources/wiremock/mappings/get-person-found.json`
 
 ### Checkpoint B: Building blocks green
+Reviewed 2026-12-14: go (the user proceeded to T10).
 - [ ] `./mvnw -B -ntp clean verify` green; `scripts/check.sh fast` clean
 - [ ] C5 (Redocly) and C7 (xmllint) pass by hand
 - [ ] ADR-0006 (SecureXml) written
@@ -288,13 +289,26 @@ Every task is TDD (failing test first) and ends with `scripts/check.sh fast`, th
 **Description:** Wire the pipeline: the operation router (from `connector.yaml` routes), a controller that builds the normalised request, `XsltMapper` → `SoapInvoker` → `XsltMapper`, and the JSON response. Add the `CorrelationIdFilter` (accept a valid inbound ID or generate a UUID; set MDC, response header and outbound header).
 
 **Acceptance criteria:**
-- [ ] `SyntheticPersonE2EIT` (`@SpringBootTest(RANDOM_PORT)`, WireMock on a real port): `GET /api/v1/persons/P000123` → 200, body equals `golden/get-person/found/response.json` (SPEC §9.1-1)
-- [ ] WireMock verifies the received body equals the golden request after C14N, plus the UsernameToken, SOAPAction and `X-Correlation-ID` (§9.1-2, -3, -4)
-- [ ] `X-Correlation-ID` echoes a valid inbound value; an invalid or absent one yields a UUID (§9.1-7)
-- [ ] The loader runs at startup from `bridge.connector.id` + `BridgeProperties` + active profiles (T8 carry-over): a context with a broken bundle or unallowlisted endpoint fails to start (one test). The router reads routes from `ConnectorBundle.manifest()` only and never sees `endpoint()`
+- [x] `SyntheticPersonE2EIT` (`@SpringBootTest(RANDOM_PORT)`, WireMock on a real port): `GET /api/v1/persons/P000123` → 200, body equals `golden/get-person/found/response.json` (SPEC §9.1-1)
+- [x] WireMock verifies the received body equals the golden request after C14N, plus the UsernameToken, SOAPAction and `X-Correlation-ID` (§9.1-2, -3, -4)
+- [x] `X-Correlation-ID` echoes a valid inbound value; an invalid or absent one yields a UUID (§9.1-7)
+- [x] The loader runs at startup from `bridge.connector.id` + `BridgeProperties` + active profiles (T8 carry-over): a context with a broken bundle or unallowlisted endpoint fails to start (one test). The router reads routes from `ConnectorBundle.manifest()` only and never sees `endpoint()`
+
+**Findings:**
+- `SyntheticPersonE2EIT` has 4 cases:
+  - the golden round trip (200, `application/json`, body = `response.json`; the received SOAP payload = `soap-request.xml` after C14N; UsernameToken; SOAPAction; correlation header);
+  - a valid inbound ID is echoed and sent upstream;
+  - an absent, invalid (spaces) or too-long (129) ID is replaced with a UUID that is also sent upstream;
+  - only the manifest route is served (other paths 404, WireMock sees nothing).
+- `BridgeStartupTest` has 3 cases: a valid bundle starts, while an unallowlisted endpoint and an unknown connector id each stop startup with the loader's message.
+- **Routing:** `OperationRouter` registers one `BridgeController` per manifest operation with Spring MVC's `RequestMappingHandlerMapping`, so Spring does the path matching and there's no catch-all. The router gets `ConnectorBundle.manifest()` only.
+- **Destination review (T8 carry-over), done:** the only write of the SOAP address is `SoapInvoker`'s Dispatch construction, from the loader-resolved `bundle.endpoint()`. The `http` package and `BridgePipeline` never touch it. The only request-derived value reaching CXF is the correlation ID, restricted to `[A-Za-z0-9._-]{1,128}`, so no header injection.
+- **Mutation-checked:** accepting any inbound correlation ID fails the UUID case; sending a fixed ID upstream fails three cases.
+- `CxfBootSpikeIT` now boots with the runtime's `test-bundle` fixture, whose WSDL became a real minimal document/literal WSDL (CXF builds a Service from it).
+- **Not yet:** errors still surface as Spring's default 500. problem+json and the error-status mapping are T11/T12 and the MVP backlog.
 
 **Verification:**
-- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test=SyntheticPersonE2EIT`
+- [ ] `./mvnw -B -ntp -pl connectors/synthetic-person -am verify -Dit.test=SyntheticPersonE2EIT -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false`
 
 **Dependencies:** T7, T8, T9 · **Scope:** M
 **Files:** `bridge-runtime/.../http/{OperationRouter.java,BridgeController.java,CorrelationIdFilter.java}`, `bridge-runtime/.../BridgePipeline.java`, `connectors/synthetic-person/src/test/java/.../SyntheticPersonE2EIT.java`

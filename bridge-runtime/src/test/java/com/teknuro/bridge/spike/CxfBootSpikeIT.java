@@ -28,7 +28,12 @@ import org.springframework.core.SpringVersion;
  * Kept as a regression test so a version bump that breaks the stack fails the build.
  * MOCK web environment: no port is bound.
  */
-@SpringBootTest
+// Since T10 the app loads a connector bundle at startup: boot it with the runtime's test fixture.
+@SpringBootTest(properties = {
+    "bridge.connector.id=test-bundle",
+    "bridge.endpoints.test-service.url=https://soap.example.invalid/things/v1",
+    "bridge.outbound.allowed-endpoints[0]=https://soap.example.invalid/things/v1"
+})
 class CxfBootSpikeIT {
 
     private static final String NS = "urn:teknuro:spike";

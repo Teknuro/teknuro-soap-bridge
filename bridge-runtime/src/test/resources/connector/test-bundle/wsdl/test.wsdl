@@ -1,3 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- TEST FIXTURE: the loader only checks this file exists (T8); CXF loads WSDLs in T9. -->
-<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" targetNamespace="urn:teknuro:test"/>
+<!-- TEST FIXTURE: a minimal document/literal WSDL, enough for CXF to build the Dispatch. -->
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+                  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+                  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+                  xmlns:t="urn:teknuro:test"
+                  targetNamespace="urn:teknuro:test">
+  <wsdl:types>
+    <xs:schema>
+      <xs:import namespace="urn:teknuro:test" schemaLocation="../xsd/test.xsd"/>
+    </xs:schema>
+  </wsdl:types>
+  <wsdl:message name="GetThingRequest"><wsdl:part name="parameters" element="t:GetThingRequest"/></wsdl:message>
+  <wsdl:message name="GetThingResponse"><wsdl:part name="parameters" element="t:GetThingResponse"/></wsdl:message>
+  <wsdl:portType name="TestPortType">
+    <wsdl:operation name="GetThing">
+      <wsdl:input message="t:GetThingRequest"/>
+      <wsdl:output message="t:GetThingResponse"/>
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="TestBinding" type="t:TestPortType">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="GetThing">
+      <soap:operation soapAction="urn:teknuro:test#GetThing"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="TestService">
+    <wsdl:port name="TestPort" binding="t:TestBinding"><soap:address location="http://localhost:0/not-used"/></wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>
